@@ -777,7 +777,7 @@ export function ChatView({
           <button onClick={() => setQuery(null)}>Close</button>
         </div>
       )}
-      <ChatMenu agentId={agentId} remote={remote} markdown={() => toMarkdown(allRows, agentName)} onSearch={() => setQuery('')} />
+      <ChatMenu agentId={agentId} agentName={agentName} working={!['idle', 'waiting', 'asleep'].includes(activity)} remote={remote} markdown={() => toMarkdown(allRows, agentName)} onSearch={() => setQuery('')} />
       {track}
       <WidgetSlot slot="chat-top" meters={widgetMeters} />
       <div className="chat-log" ref={log} onScroll={onScroll} onWheel={reader} onTouchMove={reader} onPointerDown={() => ((pointerHeld.current = true), reader())} role="log" aria-label={`Conversation with ${agentName}`} aria-live="polite">
