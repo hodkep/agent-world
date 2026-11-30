@@ -84,11 +84,15 @@ export function workflowBrief(w: RunWorkflow, o: { fellBackFrom?: string; planFi
 
 const OFFERED_MAX = 5
 
-/** The line of the opening text that lists the project's other workflows, so an agent can pass one to task_begin; nothing when there is no choice. */
+/** The lines of the opening text that let the agent decide whether a task follows a workflow and which: every one that is on here, with what it is for; nothing when there is none. */
 export function workflowList(entries: WorkflowEntry[], defaultId: string): string {
   const usable = entries.filter((e) => e.workflow)
-  const chosen = usable.find((e) => e.id === defaultId) ?? usable.find((e) => e.id === 'standard') ?? usable[0]
-  const others = usable.filter((e) => e !== chosen).slice(0, OFFERED_MAX)
-  if (!chosen || others.length === 0) return ''
-  return [`This project has workflows. ${chosen.workflow!.name} is the default: use it unless another one's description covers the whole task, and then pass its id to task_begin as "workflow". A description says what a workflow is for and does not stretch to other work (copy changes do not cover new code or new tests); when in doubt, use ${chosen.workflow!.name}:`, ...others.map((e) => `- ${e.id}${e.workflow!.when ? `: ${e.workflow!.when}` : ''}`)].join('\n')
+  if (usable.length === 0) return ''
+  const chosen = usable.find((e) => e.id === defaultId) ?? usable.find((e) => e.id === 'standard')
+  const shown = [...(chosen ? [chosen] : []), ...usable.filter((e) => e !== chosen)].slice(0, OFFERED_MAX + 1)
+  const line = (e: WorkflowEntry) => `- ${e.id}${e === chosen ? ' (default)' : ''}${e.workflow!.when ? `: ${e.workflow!.when}` : ''}`
+  return [
+    `This project has workflows. Decide for each task whether it needs a workflow: a small or simple task needs none, so pass "none" to task_begin as "workflow". For a task that does, pass the id of the one whose description fits the request and what you see around it. A description says what a workflow is for and does not stretch to other work (copy changes do not cover new code or new tests).${chosen ? ` Only when it is unclear, use the default (${chosen.workflow!.name}) by passing no workflow.` : ''}`,
+    ...shown.map(line)
+  ].join('\n')
 }
