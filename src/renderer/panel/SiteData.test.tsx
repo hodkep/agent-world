@@ -3,7 +3,7 @@ import { act } from 'react'
 import { createRoot, type Root } from 'react-dom/client'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import type { PreviewSites } from '../../shared/api'
-import { SiteData } from './SiteData'
+import { PreviewMenu } from './PreviewMenu'
 
 ;(globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true
 
@@ -16,18 +16,21 @@ let root: Root | null = null
 async function mount(page = 'https://github.com/hodkep/agent-world') {
   const host = document.body.appendChild(document.createElement('div'))
   root = createRoot(host)
-  await act(async () => root!.render(<SiteData page={page} />))
+  await act(async () => root!.render(<PreviewMenu page={page} onOpenExternal={() => {}} />))
   await act(async () => void (await Promise.resolve()))
   return host
 }
 const click = (el: Element | null | undefined) => act(async () => void (el as HTMLElement).click())
 const btn = (host: HTMLElement, name: string | RegExp) => [...host.querySelectorAll('button')].find((b) => (typeof name === 'string' ? b.textContent?.trim() === name : name.test(b.textContent ?? '')))
-const open = async (host: HTMLElement) => click(host.querySelector('button[aria-haspopup]'))
+const open = async (host: HTMLElement) => {
+  await click(host.querySelector('button[aria-haspopup]'))
+  await click([...host.querySelectorAll('[role="menuitem"]')].find((b) => b.textContent!.includes('Site data')))
+}
 
-describe('the Site data button and menu in the Preview', () => {
+describe('the Site data panel in the Preview menu', () => {
   beforeEach(() => {
     data = { current: { host: 'github.com', cookies: 14 }, others: [{ host: 'accounts.google.com', cookies: 9 }, { host: 'vercel.com', cookies: 7 }] }
-    Object.assign(window, { aw: { previewSites, clearPreviewSite, clearPreviewSites } })
+    Object.assign(window, { aw: { previewSites, clearPreviewSite, clearPreviewSites, onPreviewDownload: () => () => {}, previewDownload: vi.fn() } })
     vi.clearAllMocks()
   })
   afterEach(async () => {
@@ -39,7 +42,7 @@ describe('the Site data button and menu in the Preview', () => {
     const host = await mount('http://localhost:5173/app')
     expect(previewSites).toHaveBeenCalledWith('localhost:5173')
     const b = host.querySelector('button[aria-haspopup]')!
-    expect(b.getAttribute('aria-label')).toBe('Site data')
+    expect(b.getAttribute('aria-label')).toBe('Menu')
     expect(b.getAttribute('aria-expanded')).toBe('false')
     expect(b.classList.contains('has-data')).toBe(true)
   })
@@ -49,8 +52,8 @@ describe('the Site data button and menu in the Preview', () => {
     const host = await mount('https://x.dev/')
     expect(host.querySelector('button[aria-haspopup]')!.classList.contains('has-data')).toBe(false)
     data = { current: { host: 'x.dev', cookies: 2 }, others: [] }
-    await act(async () => root!.render(<SiteData page="https://x.dev/" loading />))
-    await act(async () => root!.render(<SiteData page="https://x.dev/" loading={false} />))
+    await act(async () => root!.render(<PreviewMenu page="https://x.dev/" loading onOpenExternal={() => {}} />))
+    await act(async () => root!.render(<PreviewMenu page="https://x.dev/" loading={false} onOpenExternal={() => {}} />))
     await act(async () => void (await Promise.resolve()))
     expect(host.querySelector('button[aria-haspopup]')!.classList.contains('has-data')).toBe(true)
   })
