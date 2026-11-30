@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useRef, useState } from 'react'
+import { useCallback, useEffect, useState } from 'react'
 import type { PreviewSites } from '../../shared/api'
 import { OutlineIcon } from './IconButton'
 import { hostOf } from './previewSites'
@@ -6,41 +6,28 @@ import { hostOf } from './previewSites'
 const NONE: PreviewSites = { current: null, others: [] }
 const cookies = (n: number) => (n === 0 ? 'No cookies' : `${n} cookie${n === 1 ? '' : 's'}`)
 
-/**
- * What the Preview's one session keeps, for the page being shown and for every other site, with a Clear for each and one for all.
- * The session is the same for every agent and every project, and it is kept between runs, so this is where a login is taken back.
- */
-export function SiteData({ page, loading = false }: { page: string; /** True while the page loads: the cookies it sets are looked at again when it is done. */ loading?: boolean }) {
+/** What the Preview's session keeps for the page being shown and for every other site; looked at again when the menu opens and when the page has loaded. */
+export function useSites(page: string, loading: boolean, open: boolean) {
   const host = hostOf(page)
-  const [open, setOpen] = useState(false)
-  const [asking, setAsking] = useState(false)
-  const [cleared, setCleared] = useState<'yes' | 'failed' | null>(null)
   const [sites, setSites] = useState(NONE)
-  const wrap = useRef<HTMLSpanElement>(null)
   const load = useCallback(() => window.aw.previewSites(host || undefined).then(setSites, () => undefined), [host])
   useEffect(() => void load(), [load, open, loading])
-  useEffect(() => {
-    if (!open) return
-    const away = (e: MouseEvent) => !wrap.current?.contains(e.target as Node) && setOpen(false)
-    const esc = (e: KeyboardEvent) => e.key === 'Escape' && (e.stopPropagation(), setOpen(false))
-    window.addEventListener('mousedown', away)
-    window.addEventListener('keydown', esc, true)
-    return () => {
-      window.removeEventListener('mousedown', away)
-      window.removeEventListener('keydown', esc, true)
-    }
-  }, [open])
-  const done = (clear: Promise<void>) => void clear.then(() => (setCleared('yes'), setAsking(false), load()), () => setCleared('failed'))
+  return { sites, load }
+}
+
+/**
+ * The Site data panel of the Preview menu: the page's site first, then every other site, with a Clear for each and one for all.
+ * The session is the same for every agent and every project, and it is kept between runs, so this is where a login is taken back.
+ */
+export function SiteDataPanel({ sites, reload, onBack }: { sites: PreviewSites; reload: () => unknown; onBack: () => void }) {
+  const [asking, setAsking] = useState(false)
+  const [cleared, setCleared] = useState<'yes' | 'failed' | null>(null)
+  const done = (clear: Promise<void>) => void clear.then(() => (setCleared('yes'), setAsking(false), reload()), () => setCleared('failed'))
   const { current, others } = sites
   const any = (current?.cookies ?? 0) > 0 || others.length > 0
   return (
-    <span className="preview-dev" ref={wrap}>
-      <button className={`sd-btn${current && current.cookies > 0 ? ' has-data' : ''}`} aria-haspopup="dialog" aria-expanded={open} aria-label="Site data" title="Site data: the logins and cookies the Preview keeps for sites, shared by every agent" onClick={() => (setOpen((o) => !o), setAsking(false), setCleared(null))}>
-        <OutlineIcon name="data" />
-        {current && current.cookies > 0 && <i className="sd-dot" aria-hidden="true" />}
-      </button>
-      {open && (
-        <div className="sd-menu" role="dialog" aria-label="Site data">
+    <div className="sd-menu" role="dialog" aria-label="Site data">
+      <button className="pm-back-row" onClick={onBack}><OutlineIcon name="back" size={12} />Site data</button>
           {current && (
             <div className="sd-here">
               <b>{current.host}</b>
@@ -74,8 +61,6 @@ export function SiteData({ page, loading = false }: { page: string; /** True whi
               </div>
             )
           )}
-        </div>
-      )}
-    </span>
+    </div>
   )
 }
