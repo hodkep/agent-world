@@ -247,15 +247,19 @@ describe('which workflow a new task follows', () => {
   })
 })
 
-describe('a project whose default and Standard are both gone', () => {
+describe('the agent decides whether a task follows a workflow', () => {
   const entry = (id: string): WorkflowEntry => ({ id, scope: 'project', workflow: { version: 1, id, name: id, steps: [{ id: 'build', kind: 'work' }] } })
-  it('follows the first workflow that is there, never none', () => {
-    expect(pickEntry([entry('standard-copy')], undefined, 'standard')?.id).toBe('standard-copy')
-    expect(pickEntry([{ id: 'broken', scope: 'project' as const, problems: ['x'] }, entry('a'), entry('b')], undefined, 'gone')?.id).toBe('a')
+  it('follows none when the task asks for none, even where there is a default', () => {
+    expect(pickEntry([entry('standard'), entry('a')], 'none', 'standard')).toBeUndefined()
+    expect(pickEntry([entry('standard'), entry('a')], 'none', 'a')).toBeUndefined()
   })
-  it('is still none for a project that chose none, or has nothing usable', () => {
-    expect(pickEntry([entry('a')], undefined, 'none')).toBeUndefined()
-    expect(pickEntry([], undefined, 'standard')).toBeUndefined()
+  it('follows none, not the first one there, when it names none and neither the default nor Standard is there', () => {
+    expect(pickEntry([entry('standard-copy')], undefined, 'standard')).toBeUndefined()
+    expect(pickEntry([entry('a'), entry('b')], undefined, 'gone')).toBeUndefined()
+  })
+  it('still follows the one it names, or the default when it names none that is there', () => {
+    expect(pickEntry([entry('standard-copy')], 'standard-copy', 'standard')?.id).toBe('standard-copy')
+    expect(pickEntry([entry('a'), entry('b')], undefined, 'b')?.id).toBe('b')
   })
 })
 
