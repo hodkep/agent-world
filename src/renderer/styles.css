@@ -2322,7 +2322,7 @@ dialog.handoff { width: min(640px, 94vw); }
 /* The Preview's browser bar: back, forward and reload, the address (with its list of pages), the screen size, and two icons. */
 .preview-nav { display: flex; align-items: center; gap: 6px; padding: 6px 8px; border-bottom: 2px solid var(--ink); }
 .preview.empty .preview-nav { border-bottom: 0; padding: 8px 10px; }
-.preview-nav > button, .preview-dev .dev-btn, .preview-dev .sd-btn { padding: 3px 7px; display: inline-flex; align-items: center; justify-content: center; gap: 6px; font-size: 12px; flex: none; }
+.preview-nav > button, .preview-dev .dev-btn, .preview-dev .pm-btn { padding: 3px 7px; display: inline-flex; align-items: center; justify-content: center; gap: 6px; font-size: 12px; flex: none; }
 .preview-nav > button:disabled { opacity: 0.4; }
 .preview-nav > button.primary { background: var(--accent); color: var(--ink); }
 .pa { position: relative; flex: 1; min-width: 0; display: flex; align-items: center; }
@@ -2370,6 +2370,34 @@ dialog.handoff { width: min(640px, 94vw); }
 .dev-menu button small { grid-column: 2; color: var(--muted); font-size: 11px; }
 .dev-menu button:hover { background: var(--selected); }
 .dev-menu button.on { color: var(--accent); }
+/* The Preview menu: Site data, Downloads and Open in your browser; the first two open as panels under it, with a row to go back. */
+.pm-menu { position: absolute; right: 0; top: calc(100% + 4px); z-index: 30; width: 250px; max-width: calc(100vw - 24px); background: var(--panel); border: 2px solid var(--ink); box-shadow: 0 0 0 1px var(--accent), 0 10px 28px rgb(0 0 0 / 0.65); padding: 4px; display: flex; flex-direction: column; }
+.pm-menu button { display: grid; grid-template-columns: 20px 1fr auto; column-gap: 8px; align-items: center; text-align: left; padding: 7px 10px; background: none; border: 0; box-shadow: none; }
+.pm-menu button:hover { background: var(--selected); }
+.pm-menu small { color: var(--muted); font-size: 11px; }
+.pm-back-row { display: inline-flex; align-items: center; gap: 6px; background: none; border: 0; box-shadow: none; color: var(--hint); font: 700 11px Menlo, Consolas, monospace; letter-spacing: 0.06em; text-transform: uppercase; padding: 4px 8px; }
+.pm-back-row:hover { color: var(--text); }
+.sd-menu > .pm-back-row { display: flex; width: 100%; border-bottom: 1px solid var(--line); margin-bottom: 4px; padding: 4px 8px 8px; }
+.dl-none { margin: 0; padding: 10px; color: var(--muted); font-size: 12px; }
+.dl-badge { font: 700 10px Menlo, Consolas, monospace; background: var(--accent); color: var(--ink); padding: 0 4px; }
+.dl-badge.busy { animation: dl-pulse 1.2s steps(2) infinite; }
+@keyframes dl-pulse { 50% { background: var(--accent-hot); } }
+.dl-menu { position: absolute; right: 0; top: calc(100% + 4px); z-index: 30; width: 340px; max-height: 60vh; overflow: auto; background: var(--panel); border: 2px solid var(--ink); box-shadow: 0 0 0 1px var(--accent), 0 10px 28px rgb(0 0 0 / 0.65); }
+.dl-head { display: flex; justify-content: space-between; align-items: center; padding: 6px 10px; border-bottom: 1px solid var(--line); font: 700 11px Menlo, Consolas, monospace; letter-spacing: 0.06em; text-transform: uppercase; color: var(--hint); }
+.dl-head button { padding: 0 8px; font-size: 11px; background: none; box-shadow: none; border-color: transparent; color: var(--muted); }
+.dl-head button:hover:not(:disabled) { color: var(--text); }
+.dl-row { display: flex; align-items: center; gap: 6px; padding: 8px 10px; border-bottom: 1px solid var(--line-soft); }
+.dl-row:last-child { border-bottom: 0; }
+.dl-row.failed { background: var(--danger-well); }
+.dl-row > button { flex: none; padding: 3px 6px; display: inline-flex; }
+.dl-main { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 2px; }
+.dl-name { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-weight: 600; }
+.dl-sub { display: flex; align-items: center; gap: 8px; font-size: 12px; color: var(--muted); }
+.dl-sub.ok { color: var(--ok-text); }
+.dl-sub.bad { color: var(--danger-text); }
+.dl-bar { flex: none; width: 96px; height: 4px; background: var(--track); box-shadow: 0 0 0 1px var(--ink); }
+.dl-bar i { display: block; height: 100%; background: var(--accent); }
+.dl-bar i.unknown { opacity: 0.5; }
 /* A run of the agent's browser commands in the chat: a timeline, a plain sentence per step. */
 .bc { display: flex; flex-direction: column; min-width: 0; background: var(--panel-3); border: 2px solid var(--ink); box-shadow: inset 0 0 0 1px var(--line); }
 .bc-head { display: flex; align-items: center; gap: 8px; padding: 7px 10px; border-bottom: 1px solid var(--line); }
@@ -2424,8 +2452,8 @@ dialog.handoff { width: min(640px, 94vw); }
 @media (prefers-reduced-motion: reduce) { .browser-tab i.live { animation: none; } }
 .preview-ask .ask-who { color: var(--accent); }
 /* Site data: what the Preview's one session keeps for each site. Same menu look as the screen sizes. */
-.sd-btn { position: relative; }
-.sd-btn.has-data { color: var(--accent); }
+.pm-btn { position: relative; }
+.pm-btn.has-data { color: var(--accent); }
 .sd-dot { position: absolute; right: -3px; top: -3px; width: 8px; height: 8px; background: var(--accent); border: 2px solid var(--ink); }
 .sd-menu { position: absolute; right: 0; top: calc(100% + 4px); z-index: 30; width: 310px; max-width: calc(100vw - 24px); max-height: 70vh; overflow: auto; background: var(--panel); border: 2px solid var(--ink); box-shadow: 0 0 0 1px var(--accent), 0 10px 28px rgb(0 0 0 / 0.65); padding: 4px; }
 .sd-menu button { font-size: 11px; padding: 1px 7px; }

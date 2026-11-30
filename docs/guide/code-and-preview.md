@@ -65,11 +65,13 @@ An agent that works directly in your folder has no branch. **Code** then shows a
 
 To open something, type `5287` (for `localhost:5287`), `localhost:3000/app`, `example.com` or a path like `~/design/index.html` in the address bar, or pick from **Running now** and **Recent**. ⌘-click (Ctrl-click) a link in the chat to use your browser instead.
 
-The first time a site on the internet opens, Preview asks **Open here** or **In my browser**. Pages there cannot reach your files or Agent World, use the camera, location or notifications, or download files. A site you sign in to stays signed in for thirty days, between runs and for every agent and project at once; **Site data** takes a login back. The installed app stores those logins encrypted, with a key kept in your Keychain.
+The first time a site on the internet opens, Preview asks **Open here** or **In my browser**. Pages there cannot reach your files or Agent World, use the camera, location or notifications. A site you sign in to stays signed in for thirty days, between runs and for every agent and project at once; **Site data**, in the toolbar's Menu, takes a login back. The installed app stores those logins encrypted, with a key kept in your Keychain.
+
+A file a page downloads is saved in your Downloads folder, without a question. The toolbar's **Menu** button (three lines) shows a count, and its **Downloads** list opens by itself: it shows progress, then **Open** and **Show in folder**. A file that can run code (an app, a script, an installer) only gets **Show in folder**. The list is cleared when the app closes.
 
 If a site's certificate cannot be trusted (it expired, is for another name, or is self-signed), the Preview does not open it. A warning says why, with **Go back** and, smaller, a Continue to (the site's name) (unsafe) button. Continue only for a site you trust and enter nothing private there. The choice is for that site only and lasts until you close Agent World; while it holds, the address bar shows a red **Not secure** mark (just the warning sign when the bar is narrow). An agent that uses the Preview can open a site you continued for, but cannot continue for one itself.
 
-The toolbar has **Back**, **Forward**, **Reload**, **Site data** (the cookies the Preview keeps for each site, with a **Clear** for one site and for all), **Screen size** (**Desktop**, **Tablet**, **Mobile**), **Select element** (click something on the page to send it to the agent as words and a picture) and **Open in browser**.
+The toolbar has **Back**, **Forward**, **Reload**, **Screen size** (**Desktop**, **Tablet**, **Mobile**), **Select element** (click something on the page to send it to the agent as words and a picture) and **Menu**: **Site data** (the cookies the Preview keeps for each site, with a **Clear** for one site and for all), **Downloads** and **Open in your browser**.
 
 A page opens at 100%, the size it has in a browser, whatever the zoom of the app around it. To zoom the page, pinch on the trackpad (the page zooms like on a phone), or press ⌘+, ⌘− and ⌘0 (Ctrl elsewhere) while the page has the focus: the page zooms in steps and ⌘0 puts it back to 100%, and the rest of the app keeps its size. A page that loads another address starts again at 100%.
 
@@ -101,7 +103,7 @@ What to know:
 - The Preview's rules apply. A page on this computer opens at once. A site on the internet opens only once the person has allowed it: the Preview asks them ("csr-1 wants to open example.com") and the tool waits a few seconds, then is told the site is waiting for the person: the question stays on screen, and once you press **Open here** the site is remembered and the agent's next try opens it at once. If you say no, the tool is told why.
 - Cookies: a tool can read and set those of the page being shown, no others. Reading or clearing every site's cookies is refused: the person does that from Site data.
 - An agent can upload any file on your computer to the page it is on, as a browser does (it names an exact path, and the frame says the file's name: **UPLOAD FILE**). Dragging files onto the page is not available.
-- Not available: downloads, new windows, closing the page, permission prompts. Typing goes to the page itself, so it never reaches a terminal.
+- Not available: new windows, closing the page, permission prompts. Typing goes to the page itself, so it never reaches a terminal.
 - The page works best while it is on screen. A page in the background is slowed by the system, and a command that waits for the screen to draw (some of Playwright's clicks) can time out; `agent-browser` does not wait for it.
 
 ## Terminal, Agent Memory, Traces, History

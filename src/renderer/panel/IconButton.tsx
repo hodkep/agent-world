@@ -76,6 +76,8 @@ const ICONS = {
   forward: <path d="M5 12h14M13 6l6 6-6 6" />,
   reload: <path d="M20 12a8 8 0 1 1-2.5-5.8M20 4v5h-5" />,
   pointer: <path d="M5 3l14 7-6 2-2 6z" />,
+  download: <path d="M12 3v12M7 10l5 5 5-5M4 20h16" />,
+  menu: <path d="M4 6h16M4 12h16M4 18h16" />,
   external: <path d="M14 4h6v6M20 4l-9 9M18 14v6H4V6h6" />,
   desktop: <path d="M3 4h18v12H3zM8 20h8M12 16v4" />,
   tablet: <><rect x="4" y="2" width="16" height="20" /><path d="M11 18h2" /></>,

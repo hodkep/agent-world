@@ -7,7 +7,7 @@ import { OutlineIcon } from './IconButton'
 import { pageLabels, pagePaths } from '../files/context'
 import { pagePath } from '../../shared/pagePath'
 import { PREVIEW_EVENT, isPreviewable, isWebUrl, webAddress } from '../links'
-import { SiteData } from './SiteData'
+import { PreviewMenu } from './PreviewMenu'
 import { SiteAsk } from './SiteAsk'
 import { BrowserFrame } from './BrowserFrame'
 import type { BrowserActivity } from '../../shared/api'
@@ -523,7 +523,6 @@ export function PreviewView({ servers, agentName, agentId, folder, onAttached, t
           <OutlineIcon name="reload" />
         </button>
         <AddressField agentId={agentId} shown={(!shown || shown === current.url ? pagePaths.get(current.url) : undefined) ?? (shown || current.url)} state={web ? undefined : current.alive ? 'up' : 'down'} web={web ? (ask ? 'asking' : error ? 'failed' : loading ? 'loading' : 'loaded') : undefined} insecure={insecure} live={live} history={history} onForget={forgetVisit} />
-        <SiteData page={current.url} loading={loading} />
         <span className="preview-dev" ref={devWrap}>
           <button className="dev-btn" aria-haspopup="menu" aria-expanded={devMenu} aria-label={`Screen size: ${DEVICES[dev.kind].label}`} title="Screen size: see the page as it looks on a tablet or phone" onClick={() => setDevMenu((o) => !o)}>
             <OutlineIcon name={DEVICE_ICON[dev.kind]} />
@@ -544,9 +543,7 @@ export function PreviewView({ servers, agentName, agentId, folder, onAttached, t
         <button className={picking ? 'primary' : ''} aria-pressed={picking} onClick={togglePick} aria-label={picking ? 'Click an element…' : 'Select element'} title={picking ? 'Click an element on the page… (Esc cancels)' : 'Select element: point at something on the page to send it to the agent as context (Esc cancels)'}>
           <OutlineIcon name="pointer" />
         </button>
-        <button onClick={() => void window.aw.openExternal(shown || current.url)} aria-label="Open in browser" title="Open in your browser">
-          <OutlineIcon name="external" />
-        </button>
+        <PreviewMenu page={current.url} loading={loading} onOpenExternal={() => void window.aw.openExternal(shown || current.url)} />
       </div>
       {/* Nothing answering, or a page that would not load: say so here instead of showing a blank white page. */}
       {/* A site on the internet that was not allowed yet is not loaded: the person says where it opens. */}
