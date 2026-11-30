@@ -2,12 +2,15 @@ import { useEffect, useRef, useState } from 'react'
 import type { RemoteState } from '../../shared/types'
 import { OutlineIcon } from '../panel/IconButton'
 import { keysOf } from '../shortcuts'
-import { RemoteRows } from './RemoteControl'
-import { askRemote } from './remoteCommands'
+import { Modal } from '../panel/Modal'
+import { QrCode, RemoteConfirm, RemoteRows } from './RemoteControl'
 
 /** The conversation's less common tools, folded into one button so they do not take a row: search, notes, export and remote control, in groups. */
-export function ChatMenu({ agentId, remote, markdown, onSearch }: { agentId: string; /** Absent for a program that cannot be continued from a phone. */ remote?: RemoteState; markdown: () => string; onSearch: () => void }) {
+export function ChatMenu({ agentId, agentName, working, remote, markdown, onSearch }: { agentId: string; agentName: string; working: boolean; /** Absent for a program that cannot be continued from a phone. */ remote?: RemoteState; markdown: () => string; onSearch: () => void }) {
   const [open, setOpen] = useState(false)
+  // The menu answers its own Remote control rows, so a chat in a grid pane (which has no header of its own) works as the open one does.
+  const [ask, setAsk] = useState<boolean | null>(null)
+  const [qr, setQr] = useState(false)
   const [note, setNote] = useState('')
   const wrap = useRef<HTMLSpanElement>(null)
   useEffect(() => {
@@ -67,11 +70,21 @@ export function ChatMenu({ agentId, remote, markdown, onSearch }: { agentId: str
             <>
               <div className="menu-group">
               <div className="menu-label">Remote</div>
-              <RemoteRows state={remote} onToggle={() => askRemote(agentId, remote.state === 'off' ? 'on' : 'off')} onCopy={() => askRemote(agentId, 'link')} onQr={() => askRemote(agentId, 'qr')} close={() => setOpen(false)} />
+              <RemoteRows state={remote} onToggle={() => setAsk(remote.state === 'off')} onCopy={() => remote.state === 'on' && void navigator.clipboard.writeText(remote.link).then(() => flash('Link copied'))} onQr={() => setQr(true)} close={() => setOpen(false)} />
               </div>
             </>
           )}
         </div>
+      )}
+      {ask !== null && <RemoteConfirm agentName={agentName} turnOn={ask} working={working} onAnswer={(yes) => (setAsk(null), yes && void window.aw.setRemote(agentId, ask).catch((e: Error) => flash(e.message)))} />}
+      {qr && remote?.state === 'on' && (
+        <Modal label={`Open ${agentName} on a phone`} className="confirm-dialog remote-confirm" onClose={() => setQr(false)}>
+          <div className="cf-body">
+            <b>Open {agentName} on a phone</b>
+            <QrCode text={remote.link} />
+            <p>Point the phone camera here.</p>
+          </div>
+        </Modal>
       )}
     </span>
   )

@@ -9,7 +9,7 @@ import { ChatMenu } from './ChatMenu'
 
 async function open(remote?: Parameters<typeof ChatMenu>[0]['remote'], onSearch = vi.fn()) {
   const host = document.body.appendChild(document.createElement('div'))
-  await act(async () => createRoot(host).render(<ChatMenu agentId="a1" remote={remote} markdown={() => '# hi'} onSearch={onSearch} />))
+  await act(async () => createRoot(host).render(<ChatMenu agentId="a1" agentName="Ann" working={false} remote={remote} markdown={() => '# hi'} onSearch={onSearch} />))
   await act(async () => host.querySelector<HTMLButtonElement>('button[aria-label="Conversation tools"]')!.click())
   const menu = host.querySelector('[role="menu"]')!
   const row = (name: string) => [...menu.querySelectorAll<HTMLElement>('[role="menuitem"]')].find((r) => r.textContent!.startsWith(name))!
