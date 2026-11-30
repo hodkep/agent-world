@@ -3611,7 +3611,8 @@ async function main() {
   ipcMain.handle('agent:profile', async (_, id: string): Promise<AgentProfile> => {
     const a = byId(id)
     if (!a) throw new Error('That agent is not there any more.')
-    const items = providerOf(a).transcript.readAll(a)
+    const t = providerOf(a).transcript
+    const items = await (t.readAllSoon?.(a) ?? t.readAll(a))
     let folder: number | null = null
     if (a.branch) {
       try {

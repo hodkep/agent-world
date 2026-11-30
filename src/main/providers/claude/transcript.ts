@@ -24,25 +24,30 @@ function file(a: AgentRecord) {
   return transcriptPath(projectsDir(a), real, a.sessionId)
 }
 
-// Counting a long conversation twice for the same file size is wasted work.
-const read = new Map<string, { size: number; items: ChatItem[] }>()
+// One reader per conversation file, kept: after the first read only what was added is read, however long the conversation is.
+const read = new Map<string, { tail: TranscriptTail; items: ChatItem[] }>()
+function whole(a: AgentRecord) {
+  const f = file(a)
+  let r = read.get(f)
+  if (!r) {
+    const made = { tail: new TranscriptTail(f, (got, replace) => (made.items = replace ? got : [...made.items, ...got])), items: [] as ChatItem[] }
+    read.set(f, (r = made))
+  }
+  return r
+}
 
 export const claudeTranscript: TranscriptSource = {
   exists: (a) => existsSync(file(a)),
   follow: (a, onItems) => new TranscriptTail(file(a), onItems),
   readAll(a) {
-    const f = file(a)
-    let items: ChatItem[] = []
-    try {
-      const size = statSync(f).size
-      const hit = read.get(f)
-      if (hit && hit.size === size) return hit.items
-      new TranscriptTail(f, (got, replace) => (items = replace ? got : [...items, ...got])).poll()
-      read.set(f, { size, items })
-    } catch {
-      /* no conversation yet */
-    }
-    return items
+    const r = whole(a)
+    r.tail.poll()
+    return r.items
+  },
+  async readAllSoon(a) {
+    const r = whole(a)
+    await r.tail.readWhole()
+    return r.items
   },
   subagents: (a) => listSubagents(file(a).replace(/\.jsonl$/, '')),
   subagentConversation: (a, id) => readSubagentConversation(file(a).replace(/\.jsonl$/, ''), id),
