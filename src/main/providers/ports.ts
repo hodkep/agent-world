@@ -268,6 +268,8 @@ export interface TranscriptSource {
   exists?(agent: AgentRecord): boolean
   /** The whole saved conversation, read once. */
   readAll(agent: AgentRecord): ChatItem[]
+  /** The same, read a part at a time without holding up the app: for a conversation that may be hundreds of megabytes. */
+  readAllSoon?(agent: AgentRecord): Promise<ChatItem[]>
   subagents(agent: AgentRecord): SubagentInfo[]
   /** One subagent's own conversation, for a program that keeps one per subagent. */
   subagentConversation?(agent: AgentRecord, subagentId: string): ChatItem[]
