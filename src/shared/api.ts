@@ -1,3 +1,4 @@
+import type { DownloadInfo } from './downloads'
 import type { TidyPlan } from './todoCleanup'
 import type { BetaState, InstallState, UpdateChannel, UpdateRel } from './updateInstall'
 import type { ShareDay } from './attribution'
@@ -587,6 +588,10 @@ export interface AwApi {
   }
   /** A shortcut pressed while a page in Preview had the keyboard: the app's own, handed back so its handlers run. */
   onAppKey(cb: (k: { key: string; code: string; metaKey: boolean; ctrlKey: boolean; altKey: boolean; shiftKey: boolean }) => void): () => void
+  /** A file a page in Preview downloads: it starts, makes progress and ends. The path stays in the main process. */
+  onPreviewDownload(cb: (d: DownloadInfo) => void): () => void
+  /** Open a finished download, show it in its folder, or stop one under way, by its id. */
+  previewDownload(id: string, what: 'open' | 'show' | 'cancel'): Promise<void>
   /** Fires when a run began, finished, got a commit or was stopped. */
   onWorkflows(cb: () => void): () => void
   onLanding(cb: () => void): () => void

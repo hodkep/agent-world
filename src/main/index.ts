@@ -64,6 +64,7 @@ import { appKey, forwarded } from './appKeys'
 import { clearAllSites, clearSite, keepSessionCookies, listSites } from './siteData'
 import { createAccess } from './browserTool/access'
 import { previewAllows } from './previewPermission'
+import { createDownloads } from './previewDownload'
 import { createCertGate } from './previewCerts'
 import { browserEnv, startEndpoint, type Endpoint, type Guest } from './browserTool/endpoint'
 import { BROWSER_TOOLS, syncBrowserSkill } from './library/browserSkill'
@@ -3858,7 +3859,12 @@ async function main() {
     done(previewAllows(permission))
   })
   preview.setPermissionCheckHandler((_wc, permission) => previewAllows(permission))
-  preview.on('will-download', (e) => e.preventDefault())
+  // A file the page sends goes to the Downloads folder and is reported to the window that holds the page; its toolbar lists it.
+  const previewDownloads = createDownloads({ dir: () => app.getPath('downloads'), exists: existsSync, open: (p) => shell.openPath(p), show: (p) => shell.showItemInFolder(p), newId: () => randomUUID() })
+  preview.on('will-download', (_e, item, wc) => previewDownloads.take(item, wc.hostWebContents ?? wc))
+  ipcMain.handle('preview-download', (_, id: unknown, what: unknown) => {
+    if (typeof id === 'string' && (what === 'open' || what === 'show' || what === 'cancel')) previewDownloads.act(id, what)
+  })
   app.on('web-contents-created', (_, contents) => {
     if (contents.getType() !== 'webview') return
     rightClick(contents)
