@@ -56,11 +56,19 @@ describe('the name on a subagent\'s tab', () => {
 })
 
 describe('how wide the subagent panel may be dragged', () => {
-  it('keeps to the least that reads well, and leaves the chat and a strip of the office', () => {
+  it('keeps to the least that reads well, and leaves a strip of the office and the least the chat needs', () => {
     expect(clampPanel(100, 1600, 520)).toBe(PANEL_MIN)
     expect(clampPanel(500, 1600, 520)).toBe(500)
-    // 1600 wide, chat 520, 160 left for the office: the panel may take 920.
-    expect(clampPanel(2000, 1600, 520)).toBe(920)
+    // 1600 wide, 160 left for the office, the chat giving up room down to 360: the panel may take 1080.
+    expect(clampPanel(2000, 1600, 520)).toBe(1080)
+  })
+  it('leaves a chat narrower than the least it needs all of its width', () => {
+    expect(clampPanel(2000, 1600, 300)).toBe(1140)
+  })
+  it('lets a panel grow when the chat is wide, by taking from the chat, instead of sticking at the least', () => {
+    // 1230 wide with the chat at 800: the old limit was 270, under the least, so no drag could widen it.
+    expect(clampPanel(700, 1230, 800)).toBe(700)
+    expect(clampPanel(2000, 1230, 800)).toBe(710)
   })
   it('never goes below the least even where there is no room', () => {
     expect(clampPanel(700, 800, 520)).toBe(PANEL_MIN)

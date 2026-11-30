@@ -84,6 +84,8 @@ button.danger { background: var(--danger); }
 
 main { flex: 1; display: flex; min-height: 0; }
 .stage-wrap { flex: 1; min-width: 0; position: relative; }
+/* A strip of the office stays in view: beside it, the chat and the subagent panel give up room first (see clampPanel). */
+.stage-wrap:not(.off) { min-width: 160px; }
 /* Hidden by the person: out of the layout but still window-sized, so the canvas is never resized to nothing, and not drawn (see World.setShown). */
 .stage-wrap.off { position: absolute; inset: 0; visibility: hidden; pointer-events: none; z-index: -1; }
 .zoom-ctl .hide-office { display: inline-flex; align-items: center; gap: 6px; }
@@ -2683,6 +2685,8 @@ button.ev-chip:hover:not(:disabled), .ev-chip.open { border-color: var(--accent)
 /* The subagents panel: a column to the right of the chat. The chat keeps its width; the office gives up the room. */
 .subpanel { position: relative; flex: none; width: clamp(340px, 30vw, 520px); display: flex; flex-direction: column; min-height: 0; background: var(--panel); border-left: 2px solid var(--ink); container: subpanel / inline-size; }
 aside:not(.drawer) { flex: none; }
+/* Where the office, the chat and the subagent panel do not all fit, the chat gives up room (clampPanel keeps it at least its least width) and does not push past the window. */
+main > aside:not(.drawer):not(.solo) { flex: 0 1 auto; }
 .sp-tabs { display: flex; align-items: flex-end; gap: 4px; padding: 6px 8px 0; border-bottom: 2px solid var(--ink); overflow: hidden; flex: none; }
 .sp-tab { display: flex; min-width: 0; max-width: 190px; background: var(--panel-2); border: 2px solid var(--ink); border-bottom: 0; }
 .sp-tab.on { background: var(--well); }
