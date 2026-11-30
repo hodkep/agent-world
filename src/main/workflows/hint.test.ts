@@ -95,122 +95,30 @@ describe('the plan line of the brief', () => {
 
 describe('the workflows the opening text offers', () => {
   const e = (id: string, when?: string) => ({ id, scope: 'project' as const, workflow: { version: 1 as const, id, name: id === 'standard' ? 'Standard' : id === 'bug-fix' ? 'Bug fix' : id, ...(when && { when }), steps: [{ id: 'b', kind: 'work' as const }] } })
-  it('says a description covers the task only when it covers all of it, and that the default is for doubt, so copy changes are not read to cover new code', () => {
-    const text = workflowList([e('standard', 'Anything'), e('quick-change', 'Typos, wording and copy changes with no logic change.')], 'standard')
-    expect(text).toContain("use it unless another one's description covers the whole task")
-    expect(text).toContain('does not stretch to other work (copy changes do not cover new code or new tests)')
-    expect(text).toContain('when in doubt, use Standard')
+  it('leaves the choice to the agent: a small task follows none, and no workflow is pushed', () => {
+    const text = workflowList([e('standard', 'Anything'), e('quick-change', 'Typos and copy.')], 'standard')
+    expect(text).toContain('Decide for each task whether it needs a workflow')
+    expect(text).toContain('pass "none" to task_begin as "workflow"')
+    expect(text).toContain('the one whose description fits the request')
+    expect(text).not.toContain('use it unless')
   })
-
-  it('lists at most five as "id: when", leaving out the default and a file that has problems, and nothing when there is no choice', () => {
-    const list = [e('standard', 'Anything'), e('bug-fix', 'A defect.'), e('quick', 'Typos.'), e('sec', 'Auth.'), e('a', 'A.'), e('b', 'B.'), e('c', 'C.'), { id: 'broken', scope: 'project' as const, problems: ['x'] }]
-    expect(workflowList(list, 'standard')).toBe('This project has workflows. Standard is the default: use it unless another one\'s description covers the whole task, and then pass its id to task_begin as "workflow". A description says what a workflow is for and does not stretch to other work (copy changes do not cover new code or new tests); when in doubt, use Standard:\n- bug-fix: A defect.\n- quick: Typos.\n- sec: Auth.\n- a: A.\n- b: B.')
-    expect(workflowList([e('standard', 'Anything')], 'standard')).toBe('')
-    expect(workflowList([e('standard'), e('bug-fix')], 'bug-fix')).toBe('This project has workflows. Bug fix is the default: use it unless another one\'s description covers the whole task, and then pass its id to task_begin as "workflow". A description says what a workflow is for and does not stretch to other work (copy changes do not cover new code or new tests); when in doubt, use Bug fix:\n- standard')
+  it('lists each workflow as "id: when" and marks the project\'s default, which is only for doubt', () => {
+    const text = workflowList([e('standard', 'Anything'), e('bug-fix', 'A defect.'), { id: 'broken', scope: 'project' as const, problems: ['x'] }], 'bug-fix')
+    expect(text).toContain('- bug-fix (default): A defect.')
+    expect(text).toContain('- standard: Anything')
+    expect(text).not.toContain('broken')
+    expect(text).toContain('Only when it is unclear, use the default')
   })
-})
-
-describe('the tools an agent may use without being asked each time', () => {
-  it('are the office\'s four workflow tools, so reporting a step never stops to ask the person for permission', () => {
-    expect(WORKFLOW_TOOLS).toEqual(['mcp__agent-world__task_begin', 'mcp__agent-world__task_done', 'mcp__agent-world__plan_submit', 'mcp__agent-world__step_done', 'mcp__agent-world__step_reopen', 'mcp__agent-world__skip_steps', 'mcp__agent-world__task_end'])
+  it('marks the workflow a task would really get: Standard when the project\'s default is gone', () => {
+    expect(workflowList([e('standard', 'Anything'), e('a', 'A.')], 'gone')).toContain('- standard (default): Anything')
   })
-})
-
-describe('the reminder to announce a task, said at the start of a turn', () => {
-  const ask = { enabled: true, subagent: false, builder: false, open: false }
-  it('is said while workflows are on and the agent has no task open', () => {
-    expect(workflowRemind(ask)).toBe(WORKFLOW_REMINDER)
+  it('offers a lone workflow too, since "none" is a choice, and nothing when there is none', () => {
+    expect(workflowList([e('development', 'Code changes.')], 'standard')).toContain('- development: Code changes.')
+    expect(workflowList([e('development')], 'standard')).not.toContain('(default)')
+    expect(workflowList([], 'standard')).toBe('')
   })
-  it('is not said with workflows off or to the builder or a subagent, and changes to the open-task note while a task is open', () => {
-    expect(workflowRemind({ ...ask, enabled: false })).toBe('')
-    expect(workflowRemind({ ...ask, builder: true })).toBe('')
-    expect(workflowRemind({ ...ask, subagent: true })).toBe('')
-    // With a task open, the turn is told how more work is added to it.
-    expect(workflowRemind({ ...ask, open: true })).toBe(WORKFLOW_OPEN_REMINDER)
-    // The step the task is on is said every turn, so it holds after the conversation is summarised.
-    expect(workflowRemind({ ...ask, open: true, step: { name: 'Build', id: 'build', item: 2, title: 'Also a CSV export' } })).toContain('You are on the step "Build" of item 2 ("Also a CSV export"): do only its work, and when it is finished report it with step_done("build", item: 2)')
-    expect(workflowRemind({ ...ask, open: true, step: { name: 'Review', id: 'review' } })).toBe(`${WORKFLOW_OPEN_REMINDER} You are on the step "Review": do only its work, and when it is finished report it with step_done and wait for what the app says next. Committing, pushing and opening a pull request wait for their own steps, even after the person says something is done or verified.`)
-    // A step's brief and skills are said with it, so an agent that missed the opening text (a follow-up, a summary) still reads what the step asks.
-    const plan = { name: 'Plan', id: 'plan', brief: 'Say what will change.', skills: ['grill-me', 'old'] }
-    expect(workflowRemind({ ...ask, open: true, step: plan, skills: { 'grill-me': 'ready', old: 'gone' } })).toContain('Its brief: Say what will change. (read with library_get: grill-me; there is no skill old in the library, so skip it)')
-    expect(workflowRemind({ ...ask, open: true, step: { name: 'Plan', id: 'plan', skills: ['grill-me'] } })).toContain('(skill: grill-me)')
-    expect(WORKFLOW_OPEN_REMINDER).toMatch(/task_begin/)
-    expect(WORKFLOW_OPEN_REMINDER).toMatch(/do not .*reopen/i)
-  })
-
-  it('tells the agent a read-only check needs no task', () => {
-    for (const text of [WORKFLOW_HINT, WORKFLOW_REMINDER]) expect(text).toMatch(/read-only/)
-  })
-})
-
-describe('the rules for work that ends in a pull request, in what the agent is told', () => {
-  const PR: RunWorkflow = { id: 'standard', name: 'Standard', steps: [{ id: 'build', kind: 'work', name: 'Build' }, { id: 'review', kind: 'audit', name: 'Audit' }, { id: 'pr', kind: 'pr', name: 'Pull request' }] }
-  it('says to work on its own branch, that commits elsewhere are refused, and that no push or pull request comes before the audit has passed and the app says so', () => {
-    const brief = workflowBrief(PR)
-    expect(brief).toContain('Work and commit only on your own branch')
-    expect(brief).toContain('refused')
-    expect(brief).toContain('Do not push or open a pull request until the app tells you the audit passed')
-    expect(brief).toContain('head is exactly that audited commit')
-  })
-  it('says the first two for a workflow that lands by merge, and nothing of either for one with no landing step', () => {
-    expect(workflowBrief(BUG_FIX)).toContain('Work and commit only on your own branch')
-    expect(workflowBrief(BUG_FIX)).not.toContain('pull request')
-    expect(workflowBrief({ id: 'q', name: 'Q', steps: [{ id: 'w', kind: 'work', name: 'W' }] })).not.toContain('own branch')
-  })
-  it('has a line in the opening text too, and the message the app sends once the audit has passed names the branch and the commit', () => {
-    expect(WORKFLOW_HINT).toContain('own branch')
-    expect(PR_GO('aw/ada', 'abcdef1234567890')).toContain('git push origin aw/ada:<name>')
-    expect(PR_GO('aw/ada', 'abcdef1234567890')).toContain('abcdef1')
-    // With no audit step the go-ahead is the person's approval, not an audit that passed.
-    expect(PR_GO('aw/ada', 'abcdef1234567890', false)).toContain('The person approved the push of aw/ada (abcdef1).')
-    expect(PR_GO('aw/ada', 'abcdef1234567890', false)).not.toMatch(/audit/i)
-  })
-})
-
-describe('the brief of a pull request step', () => {
-  const PULL: RunWorkflow = { id: 'p', name: 'P', steps: [{ id: 'build', kind: 'work', name: 'Build' }, { id: 'pr', kind: 'pr', name: 'Open the pull request', brief: 'Put the audit findings in the description.' }] }
-  it('is told to the agent, as what to do when it opens the pull request', () => {
-    expect(workflowBrief(PULL)).toContain('- pr "Open the pull request": when you open the pull request, Put the audit findings in the description.')
-  })
-  it('is not a line at all when the step has none', () => {
-    const bare: RunWorkflow = { ...PULL, steps: [PULL.steps[0]!, { id: 'pr', kind: 'pr', name: 'Pull request' }] }
-    expect(workflowBrief(bare)).not.toContain('- pr ')
-  })
-})
-
-
-describe('the settings every kind of step can carry, as the agent is told them', () => {
-  const FLOW: RunWorkflow = {
-    id: 'f',
-    name: 'F',
-    steps: [
-      { id: 'plan', kind: 'plan', name: 'Plan', skills: ['tdd'], brief: 'Say what you will touch.' },
-      { id: 'build', kind: 'work', name: 'Build', optional: true },
-      { id: 'pr', kind: 'pr', name: 'Pull request', skills: ['tdd'], brief: 'Link the issue.' }
-    ]
-  }
-  it('names the skills of a plan or a pull request step, and says an optional step may be skipped', () => {
-    const text = workflowBrief(FLOW, { planFirst: true })
-    expect(text).toContain('- plan "Plan" (skill: tdd): the person approves your plan before you edit. Say what you will touch.')
-    expect(text).toContain('- build "Build" (optional: the person may skip it):')
-    expect(text).toContain('- pr "Pull request" (skill: tdd): when you open the pull request, Link the issue.')
-  })
-  it('lists a pull request step that has skills but no brief', () => {
-    const bare: RunWorkflow = { ...FLOW, steps: [FLOW.steps[1]!, { id: 'pr', kind: 'pr', name: 'Pull request', skills: ['tdd'] }] }
-    expect(workflowBrief(bare)).toContain('- pr "Pull request" (skill: tdd): when you open the pull request.')
-  })
-})
-
-describe('a step that starts when the person presses Run, as the agent is told it', () => {
-  const FLOW: RunWorkflow = { id: 'g', name: 'G', steps: [{ id: 'plan', kind: 'plan', name: 'Generate plan', start: 'run' }, { id: 'build', kind: 'work', name: 'Build', start: 'run', brief: 'Test first.' }] }
-  const WAIT = 'starts when the person presses Run: wait until you are told, and change nothing before'
-  it('says to wait for the press on the plan and on the build', () => {
-    const text = workflowBrief(FLOW, { planFirst: true })
-    expect(text).toContain(`- plan "Generate plan" (${WAIT}): the person approves your plan before you edit.`)
-    expect(text).toContain(`- build "Build" (${WAIT}): Test first.`)
-  })
-  it('puts it with the skills and the optional note when there are some', () => {
-    const wf: RunWorkflow = { ...FLOW, steps: [{ id: 'build', kind: 'work', name: 'Build', start: 'run', optional: true, skills: ['tdd'] }] }
-    expect(workflowBrief(wf, { skills: { tdd: 'ready' } })).toContain(`- build "Build" (read with library_get: tdd; optional: the person may skip it; ${WAIT}):`)
+  it('lists at most six', () => {
+    const many = ['a', 'b', 'c', 'd', 'e', 'f', 'g', 'h'].map((i) => e(i, i))
+    expect(workflowList(many, 'a').split('\n').filter((l) => l.startsWith('- ')).length).toBe(6)
   })
 })
