@@ -1,5 +1,8 @@
-import { describe, expect, it } from 'vitest'
-import { agentEnv, curlHeaderConfig, hookSettings, launchArgs, mcpConfig, telemetryEnv } from './launch'
+import { mkdtempSync, readFileSync, rmSync, statSync, writeFileSync } from 'node:fs'
+import { tmpdir } from 'node:os'
+import { join } from 'node:path'
+import { afterAll, describe, expect, it } from 'vitest'
+import { agentEnv, allowInSettings, curlHeaderConfig, hookSettings, launchArgs, mcpConfig, telemetryEnv } from './launch'
 
 describe('claude launch', () => {
   it('starts a fresh session with a fixed id and name', () => {
@@ -168,10 +171,34 @@ describe('house rules', () => {
     expect(launchArgs({ sessionId: 'abc', name: 'ada', started: false, settingsFile: '/s.json' })).not.toContain('--plugin-dir')
   })
 
-  it('allows the tools it is told to without asking, as the last flag', () => {
-    const args = launchArgs({ sessionId: 'abc', name: 'ada', started: false, settingsFile: '/s.json', pluginDirs: ['/p'], allowTools: ['mcp__agent-world__library_get', 'mcp__agent-world__library_index'] })
-    expect(args.slice(-3)).toEqual(['--allowedTools', 'mcp__agent-world__library_get', 'mcp__agent-world__library_index'])
-    expect(launchArgs({ sessionId: 'abc', name: 'ada', started: false, settingsFile: '/s.json' })).not.toContain('--allowedTools')
+  // `pkill -f agent-browser` from one agent ended every agent whose command line held the tool's name: nothing of the sort may be in the arguments.
+  it('keeps the tools it allows off the command line, where another process\'s pkill -f would match them', () => {
+    const args = launchArgs({ sessionId: 'abc', name: 'ada', started: true, settingsFile: '/s.json', mcpFile: '/m.json', pluginDirs: ['/p'], houseRules: 'Read the browser skill.', allowTools: ['mcp__agent-world__library_get', 'Bash(npx -y agent-browser@0.41.2:*)'] } as Parameters<typeof launchArgs>[0])
+    expect(args).not.toContain('--allowedTools')
+    expect(args.join(' ')).not.toContain('agent-browser')
+  })
+
+  describe('the tools an agent may use without asking, written to its settings file', () => {
+    const dir = mkdtempSync(join(tmpdir(), 'aw-allow-'))
+    afterAll(() => rmSync(dir, { recursive: true, force: true }))
+    it('are added to the rules already there, once each, keeping the rest of the file', () => {
+      const f = join(dir, 'settings.json')
+      writeFileSync(f, JSON.stringify({ hooks: { Stop: [] }, permissions: { allow: ['Read'], deny: ['mcp__github'] } }), { mode: 0o600 })
+      allowInSettings(f, ['Bash(npx -y agent-browser@0.41.2:*)', 'Read'])
+      allowInSettings(f, ['Bash(npx -y agent-browser@0.41.2:*)'])
+      const s = JSON.parse(readFileSync(f, 'utf8'))
+      expect(s.permissions).toEqual({ allow: ['Read', 'Bash(npx -y agent-browser@0.41.2:*)'], deny: ['mcp__github'] })
+      expect(s.hooks).toEqual({ Stop: [] })
+      expect(statSync(f).mode & 0o777).toBe(0o600)
+    })
+    it('make the file when it has no permissions yet, and leave it alone when there is nothing to allow', () => {
+      const f = join(dir, 'bare.json')
+      writeFileSync(f, JSON.stringify({ hooks: {} }))
+      allowInSettings(f, [])
+      expect(JSON.parse(readFileSync(f, 'utf8'))).toEqual({ hooks: {} })
+      allowInSettings(f, ['mcp__agent-world__library_get'])
+      expect(JSON.parse(readFileSync(f, 'utf8')).permissions).toEqual({ allow: ['mcp__agent-world__library_get'] })
+    })
   })
 
   describe('telemetry for the office', () => {

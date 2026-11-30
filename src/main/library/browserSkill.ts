@@ -37,7 +37,8 @@ What to know:
 - A site on the internet that the person has not allowed yet is not opened at once: the Preview asks them, and the command waits a little. If it answers that the site is waiting for the person, tell the person to answer the question in the Preview, then run the same command again; once they allow it, it opens at once. If the answer is "not now", do not try again; tell the person what you needed and why.
 - The logins are the person's own. Do not sign in to anything unless they asked you to, and never read out or save cookie values.
 - A 403 answer means the person switched browser tools off (or disconnected you): stop and say so.
-- Your page lives in the Preview. If a command says there is no page, run \`open <address>\` and it is made.`
+- Your page lives in the Preview. If a command says there is no page, run \`open <address>\` and it is made.
+- To stop a browser that is stuck, run \`${tool} close\`. Never \`pkill -f agent-browser\` (or \`pkill -f\` on any word of a program's name): every agent's command line holds such words, and it ends every agent on the computer, not only the browser.`
 
 /**
  * Keeps one built-in skill in the library that tells an agent it has a browser, and how to use it, and adds one rule to the Everywhere playbook once so it is read when a task needs one.

@@ -68,6 +68,14 @@ describe('the Preview browser as a library item', () => {
     expect(body).toMatch(/same command again/i)
   })
 
+  it('tells the agent to stop a stuck browser with the tool\'s own close, and never with pkill, which ends every agent on the computer', async () => {
+    const root = setup()
+    syncBrowserSkill({ root })
+    const body = (await new Library(root).get(BROWSER_ID))!.body
+    expect(body).toContain(`${'npx -y agent-browser@' + AGENT_BROWSER_VERSION} close`)
+    expect(body).toMatch(/never[^.]*pkill -f[^.]*every agent/i)
+  })
+
   it('has its commands allowed up front, by the exact pinned form the skill shows, so no one is asked and no classifier guesses', async () => {
     expect(BROWSER_TOOLS).toEqual([`Bash(npx -y agent-browser@${AGENT_BROWSER_VERSION}:*)`])
     const root = setup()
