@@ -291,3 +291,59 @@ describe('reading only the latest part of a long transcript', () => {
     expect(texts(got.at(-1)!.items)).toEqual(['fresh'])
   })
 })
+
+describe('reading a whole long transcript without holding up the app', () => {
+  const texts = (items: ChatItem[]) => items.map((i) => i.kind === 'user' && i.text)
+  it('reads it a chunk at a time with a turn of the event loop between, ending with what a plain read gives', async () => {
+    const file = join(dir, 'long.jsonl')
+    writeFileSync(file, Array.from({ length: 40 }, (_, i) => user(`u${i}`, `m${i}`)).join(''))
+    let turns = 0
+    let got: ChatItem[] = []
+    const tail = new TranscriptTail(file, (items, replace) => (got = replace ? items : [...got, ...items]), { chunk: 256, yieldLoop: async () => void turns++ })
+    await tail.readWhole()
+    let plain: ChatItem[] = []
+    new TranscriptTail(file, (items, replace) => (plain = replace ? items : [...plain, ...items])).poll()
+    expect(texts(got)).toEqual(texts(plain))
+    expect(got).toHaveLength(40)
+    expect(turns).toBeGreaterThan(5)
+  })
+
+  it('reads only what was added since, and one read serves calls made while it runs', async () => {
+    const file = join(dir, 'grow.jsonl')
+    writeFileSync(file, user('a', 'one'))
+    let reads = 0
+    const got: ChatItem[] = []
+    const tail = new TranscriptTail(file, (items) => got.push(...items), { yieldLoop: async () => void reads++ })
+    await Promise.all([tail.readWhole(), tail.readWhole()])
+    expect(texts(got)).toEqual(['one'])
+    expect(reads).toBe(1)
+    appendFileSync(file, user('b', 'two'))
+    await tail.readWhole()
+    expect(texts(got)).toEqual(['one', 'two'])
+  })
+
+  it('leaves a plain read whole while it runs: the plain read finishes the file at once, and the slow read stops there', async () => {
+    const file = join(dir, 'both.jsonl')
+    writeFileSync(file, Array.from({ length: 20 }, (_, i) => user(`u${i}`, `m${i}`)).join(''))
+    let got: ChatItem[] = []
+    let release!: () => void
+    const tail = new TranscriptTail(file, (items, replace) => (got = replace ? items : [...got, ...items]), { chunk: 128, yieldLoop: () => new Promise<void>((r) => (release = r)) })
+    const slow = tail.readWhole()
+    tail.poll()
+    expect(got).toHaveLength(20)
+    release()
+    await slow
+    expect(got).toHaveLength(20)
+  })
+
+  it('starts over when the file was replaced by a shorter one', async () => {
+    const file = join(dir, 'swap.jsonl')
+    writeFileSync(file, user('a', 'one') + user('b', 'two'))
+    let got: ChatItem[] = []
+    const tail = new TranscriptTail(file, (items, replace) => (got = replace ? items : [...got, ...items]))
+    await tail.readWhole()
+    writeFileSync(file, user('c', 'new'))
+    await tail.readWhole()
+    expect(texts(got)).toEqual(['new'])
+  })
+})

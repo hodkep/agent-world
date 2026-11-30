@@ -136,28 +136,77 @@ export class TranscriptTail {
     let changed = false
     try {
       while (this.offset < size) {
-        const buf = Buffer.alloc(Math.min(CHUNK, size - this.offset))
-        const n = readSync(fd, buf, 0, buf.length, this.offset)
-        if (n <= 0) break
-        this.offset += n
-        this.rest += this.decoder.write(buf.subarray(0, n))
-        const lines = this.rest.split('\n')
-        // The last piece may be a line still being written.
-        this.rest = lines.pop() ?? ''
-        for (const raw of lines) {
-          const info = lineNode(raw, this.opts)
-          if (!info) continue
-          if (info.parent) this.linked = true
-          const node: Node = { ...info, items: parseTranscriptLine(raw, this.opts) }
-          this.nodes.push(node)
-          this.byId.set(node.uuid, node)
-          changed = true
-        }
+        const read = this.readChunk(fd, size)
+        if (read === null) break
+        changed = read || changed
       }
     } finally {
       closeSync(fd)
     }
     if (changed) this.emit()
+  }
+
+  private catching: Promise<void> | null = null
+  /**
+   * Reads the whole file, or what was added since the last read, a chunk at a time with a turn of the event loop between chunks, so a
+   * transcript of hundreds of megabytes never holds up the app. Calls made while a read runs share it.
+   */
+  readWhole(): Promise<void> {
+    return (this.catching ??= this.readOn().finally(() => (this.catching = null)))
+  }
+
+  private async readOn() {
+    if (this.loading) return
+    let size: number
+    try {
+      size = statSync(this.file).size
+    } catch {
+      return // not written yet
+    }
+    if (size < this.offset) this.reset() // replaced by a shorter file: read it again from the start
+    if (size === this.offset) return
+    const turn = this.opts.yieldLoop ?? nextTurn
+    // A plain read meanwhile (a caller that cannot wait) carries on from where this one is and finishes the file at once; this one then
+    // finds nothing left. Both take whole chunks, so neither sees the other halfway.
+    let changed = false
+    let fd = -1
+    try {
+      fd = openSync(this.file, 'r')
+      while (this.offset < size) {
+        const read = this.readChunk(fd, size)
+        if (read === null) break
+        changed = read || changed
+        await turn()
+      }
+    } catch {
+      /* unreadable now: the next read tries again */
+    } finally {
+      if (fd >= 0) closeSync(fd)
+    }
+    if (changed) this.emit()
+  }
+
+  /** Reads the next chunk up to `size` and takes in its whole lines: null when nothing could be read, else whether a message was added. */
+  private readChunk(fd: number, size: number): boolean | null {
+    const buf = Buffer.alloc(Math.min(this.opts.chunk ?? CHUNK, size - this.offset))
+    const n = readSync(fd, buf, 0, buf.length, this.offset)
+    if (n <= 0) return null
+    this.offset += n
+    this.rest += this.decoder.write(buf.subarray(0, n))
+    const lines = this.rest.split('\n')
+    // The last piece may be a line still being written.
+    this.rest = lines.pop() ?? ''
+    let changed = false
+    for (const raw of lines) {
+      const info = lineNode(raw, this.opts)
+      if (!info) continue
+      if (info.parent) this.linked = true
+      const node: Node = { ...info, items: parseTranscriptLine(raw, this.opts) }
+      this.nodes.push(node)
+      this.byId.set(node.uuid, node)
+      changed = true
+    }
+    return changed
   }
 
   private parse(raw: string): Node | null {
