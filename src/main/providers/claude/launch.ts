@@ -1,3 +1,4 @@
+import { readFileSync, writeFileSync } from 'node:fs'
 const OBSERVED = [
   'PreToolUse',
   'PostToolUse',
@@ -65,8 +66,6 @@ export function launchArgs(o: {
   houseRules?: string
   /** Plugins to load for this session only. */
   pluginDirs?: string[]
-  /** Tools allowed without asking. */
-  allowTools?: string[]
 }) {
   const args = o.started
     ? ['--resume', o.sessionId, '--settings', o.settingsFile]
@@ -86,9 +85,18 @@ export function launchArgs(o: {
   if (instructions) args.push('--append-system-prompt', instructions)
   if (opt.chrome) args.push('--chrome')
   for (const d of o.pluginDirs ?? []) args.push('--plugin-dir', d)
-  // Last, because the flag takes every word after it as a tool name.
-  if (o.allowTools?.length) args.push('--allowedTools', ...o.allowTools)
   return args
+}
+
+/**
+ * The tools an agent may use without asking go in its settings file, not on the command line: `pkill -f <tool name>` from any agent
+ * matches every command line that holds the name, and ended every agent at once when the browser tool's name was on all of them.
+ */
+export function allowInSettings(file: string, tools: string[]) {
+  if (!tools.length) return
+  const s = JSON.parse(readFileSync(file, 'utf8')) as { permissions?: { allow?: string[] } }
+  const allow = [...new Set([...(s.permissions?.allow ?? []), ...tools])]
+  writeFileSync(file, JSON.stringify({ ...s, permissions: { ...s.permissions, allow } }), { mode: 0o600 })
 }
 
 /** Per-agent MCP config: same office server for everyone, a token of its own that identifies it. */

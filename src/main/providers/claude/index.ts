@@ -12,7 +12,7 @@ import { startHookServer } from './hookServer'
 import { claudeCalls } from './toolTable'
 import { parseClaudeUsage } from './usage'
 import { claudeAccounts } from './accounts'
-import { agentEnv, curlHeaderConfig, hookSettings, launchArgs, mcpConfig, telemetryEnv } from './launch'
+import { agentEnv, allowInSettings, curlHeaderConfig, hookSettings, launchArgs, mcpConfig, telemetryEnv } from './launch'
 import { detectClaude } from './signin'
 
 export const claude: Provider = {
@@ -71,7 +71,11 @@ export const claude: Provider = {
     writeFileSync(mcpFile, JSON.stringify(mcpConfig({ url: i.mcpUrl, agentToken: i.agentToken })), { mode: 0o600 })
     return { settingsFile, mcpFile, env: telemetryEnv(i.hookUrl, i.agentToken) }
   },
-  args: (i) => launchArgs({ ...i.agent, settingsFile: i.files.settingsFile ?? '', mcpFile: i.files.mcpFile, permissionMode: i.permissionMode, options: i.options, houseRules: i.houseRules, pluginDirs: i.pluginDirs, allowTools: i.allowTools })
+  args: (i) => {
+    // The tools allowed without asking go in the settings file this launch reads (see allowInSettings), not in the arguments.
+    if (i.files.settingsFile) allowInSettings(i.files.settingsFile, i.allowTools ?? [])
+    return launchArgs({ ...i.agent, settingsFile: i.files.settingsFile ?? '', mcpFile: i.files.mcpFile, permissionMode: i.permissionMode, options: i.options, houseRules: i.houseRules, pluginDirs: i.pluginDirs })
+  }
 }
 
 const defaultRun = (file: string, args: string[]) =>
