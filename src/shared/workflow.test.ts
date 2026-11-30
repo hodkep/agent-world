@@ -247,6 +247,18 @@ describe('which workflow a new task follows', () => {
   })
 })
 
+describe('a project whose default and Standard are both gone', () => {
+  const entry = (id: string): WorkflowEntry => ({ id, scope: 'project', workflow: { version: 1, id, name: id, steps: [{ id: 'build', kind: 'work' }] } })
+  it('follows the first workflow that is there, never none', () => {
+    expect(pickEntry([entry('standard-copy')], undefined, 'standard')?.id).toBe('standard-copy')
+    expect(pickEntry([{ id: 'broken', scope: 'project' as const, problems: ['x'] }, entry('a'), entry('b')], undefined, 'gone')?.id).toBe('a')
+  })
+  it('is still none for a project that chose none, or has nothing usable', () => {
+    expect(pickEntry([entry('a')], undefined, 'none')).toBeUndefined()
+    expect(pickEntry([], undefined, 'standard')).toBeUndefined()
+  })
+})
+
 describe('a workflow file says what to do, and where the person is asked: nothing runs by itself and nothing asks twice', () => {
   const read = (steps: unknown[]) => {
     const r = parseWorkflow(JSON.stringify({ version: 1, id: 'x', name: 'X', steps }))
