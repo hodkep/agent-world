@@ -17,6 +17,21 @@ export type LedgerEvent =
 
 /** How much a running total grew; a lower total means a new conversation started from zero. */
 export const costDelta = (prev: number, now: number) => (now >= prev ? now - prev : now)
+/**
+ * What a program's reported running total adds to the history, and whether the saved total moves to it. `seen` is the total last saved (none for an agent never reported),
+ * `resumed` that the program was resumed and has not yet reported its restored total.
+ */
+export function spendOf(o: { seen: number | undefined; total: number; fresh: boolean; resumed: boolean }): { spent: number; rebase: boolean } {
+  if (o.resumed && o.seen !== undefined) {
+    // A total of nothing is a program that has not read its conversation yet.
+    const baseline = o.total > 0
+    return { spent: resumedDelta(o.seen, o.total), rebase: baseline }
+  }
+  const spent = costDelta(o.seen ?? (o.fresh ? 0 : o.total), o.total)
+  return { spent, rebase: spent !== 0 || o.seen === undefined }
+}
+/** The first total a resumed session reports is the whole conversation's, restored: only growth over what was saved is spending, and a lower total is not a new conversation. */
+export const resumedDelta = (prev: number, now: number) => (now > prev ? now - prev : 0)
 
 /** One account of one program: the key every per-account total is filed under ('' is the program's own login on this computer). */
 export const acctKey = (provider: string, account?: string) => `${provider}\n${account ?? ''}`

@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { acctKey, costDelta, limitDue, overview, parseLedger, tokensReport, usageReport, weekReport, weekStartOf, type LedgerEvent } from './ledger'
+import { acctKey, costDelta, resumedDelta, spendOf, limitDue, overview, parseLedger, tokensReport, usageReport, weekReport, weekStartOf, type LedgerEvent } from './ledger'
 
 // Local-time dates, so the tests hold in any timezone. 2026-09-07 is a Monday.
 const at = (d: number, h = 0, m = 0) => new Date(2026, 8, d, h, m).getTime()
@@ -28,6 +28,35 @@ describe('costDelta', () => {
     expect(costDelta(1, 1.5)).toBeCloseTo(0.5)
     expect(costDelta(3, 0.4)).toBeCloseTo(0.4)
     expect(costDelta(2, 2)).toBe(0)
+  })
+})
+
+describe('resumedDelta', () => {
+  // A resumed session reports the whole conversation's total, a little under what was last seen (the last turn's cost was not yet in it).
+  it('counts only growth over the saved total, and a lower total as nothing spent', () => {
+    expect(resumedDelta(824.05, 822.66)).toBe(0)
+    expect(resumedDelta(824.05, 824.05)).toBe(0)
+    expect(resumedDelta(824.05, 824.55)).toBeCloseTo(0.5)
+  })
+})
+
+describe('spendOf: what the total a program reports adds to the history', () => {
+  const run = (o: Partial<Parameters<typeof spendOf>[0]>) => spendOf({ seen: 100, total: 100.5, fresh: false, resumed: false, ...o })
+  it('is the growth of a running program, and the whole total of a new conversation', () => {
+    expect(run({})).toEqual({ spent: 0.5, rebase: true })
+    expect(run({ total: 0.4 }).spent).toBeCloseTo(0.4)
+  })
+  it('counts the first total after a resume as a baseline: nothing when it is lower than what was saved, the growth when it is higher', () => {
+    expect(run({ resumed: true, total: 99.2 })).toEqual({ spent: 0, rebase: true })
+    expect(run({ resumed: true, total: 100.4 })).toEqual({ spent: expect.closeTo(0.4), rebase: true })
+  })
+  it('waits for the restored total when a resumed program has reported nothing yet, and then rebases on it', () => {
+    expect(run({ resumed: true, total: 0 })).toEqual({ spent: 0, rebase: false })
+    expect(run({ resumed: true, total: 99.2 })).toEqual({ spent: 0, rebase: true })
+  })
+  it('starts a history from the first total (or from nothing for an agent hired minutes ago)', () => {
+    expect(spendOf({ seen: undefined, total: 7, fresh: false, resumed: false })).toEqual({ spent: 0, rebase: true })
+    expect(spendOf({ seen: undefined, total: 7, fresh: true, resumed: false })).toEqual({ spent: 7, rebase: true })
   })
 })
 
