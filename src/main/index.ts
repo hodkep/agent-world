@@ -43,7 +43,8 @@ import { type SleepDeps, quietSince, sleepBlocker, sleepIdle } from './sleepIdle
 import { startPerf, watched } from './perf'
 import { LIMITS_FRESH_MS, needsProbe } from './limitsProbe'
 import { programKeep } from './programKeep'
-import { perfMode } from './perfLog'
+import { LogFile, perfMode } from './perfLog'
+import { exitRecord, type EndedBy } from './sessionExit'
 import { execFile, execFileSync } from 'node:child_process'
 import { promisify } from 'node:util'
 import { randomBytes, randomUUID } from 'node:crypto'
@@ -69,7 +70,7 @@ import { BROWSER_TOOLS, syncBrowserSkill } from './library/browserSkill'
 import * as pty from 'node-pty'
 import type { RemoveResult } from '../shared/api'
 import { shareReport } from '../shared/attribution'
-import { costDelta, limitDue, overview, parseLedger, tokensReport, usageReport, weekReport, weekStartOf, type LedgerEvent } from '../shared/ledger'
+import { costDelta, spendOf, limitDue, overview, parseLedger, tokensReport, usageReport, weekReport, weekStartOf, type LedgerEvent } from '../shared/ledger'
 import { isProviderId } from '../shared/types'
 import type { AccountInfo, Activity, Detection, AgentEvent, AgentOptions, AgentProfile, AgentRecord, AgentStats, Decision, PermissionMode, PermissionRequest, LimitWindow, ProviderId, ProviderInfo, Question, QuestionAnswer, RawEvent, RemoteState } from '../shared/types'
 import { type Alert, budgetAlert, finishedTurn, idleCheckDelay, noticeToOpen, shouldNotify } from './attention'
@@ -232,6 +233,14 @@ const shells = new Map<string, pty.IPty>()
 const shellIdle = new Map<string, string>()
 // When each agent's terminal was started: a provider that reports nothing itself uses it to tell its sessions apart.
 const spawnedAt = new Map<string, number>()
+// Why the app asked a program to end, so its exit can say who ended it; no entry means something outside did.
+const endedBy = new Map<string, EndedBy>()
+// Agents whose program was resumed and has not reported yet: its first total is the whole conversation's, restored (see resumedDelta).
+const resumedReport = new Set<string>()
+const endSession = (id: string, why: EndedBy) => {
+  endedBy.set(id, why)
+  sessions.get(id)?.kill()
+}
 // What a program last said about each login, kept while a later ask leaves that login out.
 const polled = new Map<string, LimitWindow[]>()
 const reportedAt = new Map<string, number>()
@@ -322,6 +331,8 @@ const loadUsage = () => {
 }
 // The history behind the Usage and Weekly Rewind screens: one line per cost increase and per finished stretch of work.
 const LEDGER_FILE = join(HOME, 'ledger.jsonl')
+// How each agent's program ended and who ended it, for finding out why one was found asleep mid-turn.
+const exits = new LogFile(join(HOME, 'exits.log'), { capBytes: 200_000, flushMs: 500 })
 let ledger: LedgerEvent[] = []
 const loadLedger = () => {
   try {
@@ -1011,8 +1022,10 @@ function onStats(s: AgentStats, agentId: string) {
   }
   // An agent hired before the history existed has spent all its total already: that is the starting point, not new spending.
   const fresh = a.hiredAt !== undefined && Date.now() - a.hiredAt < 30 * 60_000
-  const spent = costDelta(a.costSeen ?? (fresh ? 0 : s.costUsd), s.costUsd)
-  if (spent !== 0 || a.costSeen === undefined) {
+  // A resumed program's first total is the whole conversation's, restored: a baseline, not spending (see spendOf).
+  const { spent, rebase } = spendOf({ seen: a.costSeen, total: s.costUsd, fresh, resumed: resumedReport.has(a.id) })
+  if (rebase) resumedReport.delete(a.id)
+  if (rebase || spent !== 0) {
     a.costSeen = s.costUsd
     persist()
     if (spent > 0) record({ k: 'cost', t: Date.now(), agent: a.id, project: projectOf(a), model: s.model ?? 'unknown', usd: spent, provider: providerOf(a).id, name: a.name, ...(a.account && { account: a.account }) })
@@ -1189,6 +1202,7 @@ function spawn(a: AgentRecord, env: NodeJS.ProcessEnv) {
   const { cols, rows } = sizes.get(a.id) ?? { cols: COLS, rows: ROWS }
   const cmd = providerCmd(provider, args)
   spawnedAt.set(a.id, Date.now())
+  if (a.started) resumedReport.add(a.id)
   const p = pty.spawn(cmd.file, cmd.args, { name: 'xterm-256color', cols, rows, cwd: a.cwd, env: { ...env, ...files.env, ...gitEnv(env, GIT_HOOKS_DIR, originalHooks(a.cwd)), ...accountsSvc.envFor(a.provider, a.configDir), ...identityFor(a.repoPath) } })
   screens.get(a.id)?.dispose()
   const screen = new Screen(cols, rows)
@@ -1275,7 +1289,10 @@ function spawn(a: AgentRecord, env: NodeJS.ProcessEnv) {
       }
     })
   })
-  p.onExit(() => {
+  p.onExit(({ exitCode, signal }) => {
+    exits.add(JSON.stringify(exitRecord({ t: Date.now(), agent: a.id, name: a.name, provider: providerOf(a).id, ranMs: Date.now() - (spawnedAt.get(a.id) ?? Date.now()), activity: lastActivity.get(a.id), exitCode, signal, endedBy: endedBy.get(a.id) })))
+    endedBy.delete(a.id)
+    resumedReport.delete(a.id)
     sessions.delete(a.id)
     remoteLinks.delete(a.id)
     noteRunning()
@@ -1546,7 +1563,7 @@ async function main() {
     },
     idle: (id) => ['idle', 'waiting'].includes(lastActivity.get(id) ?? ''),
     alive: (id) => sessions.has(id),
-    stop: (id) => sessions.get(id)?.kill(),
+    stop: (id) => endSession(id, 'stop'),
     limits: () => prefs.subagents,
     // What its program reports on its own screen or hook; else what it was started with.
     modelOf: (id) => modelLabel(lastStats.get(id)?.model ?? byId(id)?.options?.model) || undefined,
@@ -2515,7 +2532,7 @@ async function main() {
       if (live) {
         restarting.add(a.id)
         mailbox.restarting(a.id)
-        live.kill()
+        endSession(a.id, 'restart')
       }
       if (edit) {
         builderOn.set(a.id, edit)
@@ -3065,7 +3082,7 @@ async function main() {
     const a = byId(id)
     if (!a) return { ok: true }
     for (const c of agents.filter((x) => x.parent === id)) await removeAgent(c.id, mode, merged)
-    sessions.get(id)?.kill()
+    endSession(id, 'remove')
     // An agent that took over another's worktree leaves it in place while the other still uses it.
     const shared = agents.some((x) => x.id !== id && x.cwd === a.cwd)
     if (a.branch && mode !== 'keep-worktree' && !shared && !isDir(a.repoPath)) {
@@ -3886,7 +3903,7 @@ async function main() {
     pending: (id) => mailbox.pending(id),
     inRun: (id) => workflows.runs().some((r) => r.agent === id && r.status === 'open'),
     procs: async (id) => (await listProcs(sessions.get(id)?.pid ?? 0)).length,
-    sleep: (id) => sessions.get(id)?.kill(),
+    sleep: (id) => endSession(id, 'sleep'),
     now,
     after
   })
@@ -3898,7 +3915,7 @@ async function main() {
     if (!sessions.has(id)) return
     const why = await sleepBlocker(sleepDeps(Date.now(), 0), id)
     if (why) throw new Error(why)
-    sessions.get(id)?.kill()
+    endSession(id, 'sleep')
   })
   const heartbeat = setInterval(watched('noteRunning', noteRunning), 2000)
   // An agent idle for long holds its program's memory for nothing: stop it; its Wake button starts it again with --resume, as after a restart.
@@ -3936,7 +3953,7 @@ async function main() {
     quitting = true
     clearInterval(heartbeat)
     clearInterval(sleeper)
-    for (const p of sessions.values()) p.kill()
+    for (const id of sessions.keys()) endSession(id, 'quit')
     for (const p of shells.values()) p.kill()
     clearTimeout(idleCheck)
     eventHandles.forEach((h) => h.close())
