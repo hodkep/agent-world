@@ -91,3 +91,54 @@ test('a subagent opens as a conversation in a panel to the right of the chat: th
     await shutdown()
   }
 })
+
+test('with a wide chat the panel still widens when its edge is dragged: the chat gives up room and the office keeps a strip', async () => {
+  const tmp = mkdtempSync(join(tmpdir(), 'aw-subpanel-wide-'))
+  const dir = join(tmp, 'proj')
+  mkdirSync(dir)
+  const { app, shutdown } = await launchApp(
+    { AW_HOME: join(tmp, 'home'), AW_CLAUDE_PROJECTS: join(tmp, 'projects'), AW_CLAUDE_BIN: resolve(__dirname, 'fake-claude.mjs'), FAKE_DELAY_MS: '50', FAKE_CHAT: '1', FAKE_TRANSCRIPT: '1', FAKE_DELEGATE: '2', FAKE_DELEGATE_HOLD: '1', FAKE_DELEGATE_MS: '700' },
+    tmp
+  )
+  try {
+    const page = await app.firstWindow()
+    await page.setViewportSize({ width: 1230, height: 900 })
+    await page.evaluate((f) => (localStorage.setItem('aw.folder', f), localStorage.setItem('aw.panelw', '800')), dir)
+    await page.reload()
+    await hire(page)
+    await page.getByRole('tab', { name: 'Chat' }).click()
+    const chat = page.locator('aside')
+    const stage = page.locator('.stage')
+    await expect(page.getByRole('button', { name: /subagents? working/ })).toBeVisible({ timeout: 20_000 })
+    await expect(page.getByRole('complementary', { name: 'Subagents' })).toHaveCount(0)
+
+    // Open the list of subagents, one of them, and its conversation.
+    await page.getByRole('button', { name: /subagents? working/ }).click()
+    const list = page.getByRole('dialog', { name: 'Subagents' })
+    await expect(list.locator('.dg-row')).toHaveCount(2, { timeout: 20_000 })
+    // Clicking a subagent opens its conversation at once; Details shows its calls in the list instead.
+    await list.locator('.dg-row').first().getByRole('button', { name: 'Details' }).click()
+    await expect(list.locator('.dg-row').first().locator('.dg-open')).toBeVisible()
+    await list.locator('.dg-row').first().locator('.dg-line').click()
+    await page.keyboard.press('Escape')
+
+    const panel = page.getByRole('complementary', { name: 'Subagents' })
+    await expect(panel).toBeVisible()
+
+    // The least of the office stays in view; the chat is what gives way.
+    const grip = panel.getByRole('separator', { name: 'Resize the subagents panel' })
+    const w0 = (await panel.boundingBox())!.width
+    const chat0 = (await chat.boundingBox())!.width
+    const gb = (await grip.boundingBox())!
+    await page.mouse.move(gb.x + gb.width / 2, gb.y + 200)
+    await page.mouse.down()
+    await page.mouse.move(gb.x + gb.width / 2 - 150, gb.y + 200, { steps: 6 })
+    await page.mouse.up()
+    await expect.poll(async () => Math.round((await panel.boundingBox())!.width)).toBeGreaterThan(w0 + 100)
+    expect((await chat.boundingBox())!.width).toBeLessThan(chat0)
+    expect((await stage.boundingBox())!.width).toBeGreaterThanOrEqual(150)
+    if (process.env.AW_SHOTS) await page.screenshot({ path: `${process.env.AW_SHOTS}/subagent-panel-wide-chat.png` })
+  } finally {
+    await shutdown()
+  }
+})

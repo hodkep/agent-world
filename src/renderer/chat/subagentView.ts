@@ -37,7 +37,10 @@ export const PANEL_MIN = 320
 /** The least of the office kept in view beside the chat and the panel. */
 const OFFICE_KEEP = 160
 
-/** A width for the subagent panel: at least what reads well, at most what leaves the chat its width and a strip of the office. */
+/** The least the chat keeps when the panel takes room from it. */
+const CHAT_KEEP = 360
+
+/** A width for the subagent panel: at least what reads well, at most what leaves a strip of the office and the chat at least its least width (the chat gives up room, down to that, when the office has none to spare). */
 export function clampPanel(want: number, windowW: number, chatW: number): number {
-  return Math.round(Math.max(PANEL_MIN, Math.min(windowW - chatW - OFFICE_KEEP, want)))
+  return Math.round(Math.max(PANEL_MIN, Math.min(windowW - OFFICE_KEEP - Math.min(chatW, CHAT_KEEP), want)))
 }
