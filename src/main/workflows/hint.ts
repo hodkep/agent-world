@@ -87,7 +87,7 @@ const OFFERED_MAX = 5
 /** The line of the opening text that lists the project's other workflows, so an agent can pass one to task_begin; nothing when there is no choice. */
 export function workflowList(entries: WorkflowEntry[], defaultId: string): string {
   const usable = entries.filter((e) => e.workflow)
-  const chosen = usable.find((e) => e.id === defaultId) ?? usable.find((e) => e.id === 'standard')
+  const chosen = usable.find((e) => e.id === defaultId) ?? usable.find((e) => e.id === 'standard') ?? usable[0]
   const others = usable.filter((e) => e !== chosen).slice(0, OFFERED_MAX)
   if (!chosen || others.length === 0) return ''
   return [`This project has workflows. ${chosen.workflow!.name} is the default: use it unless another one's description covers the whole task, and then pass its id to task_begin as "workflow". A description says what a workflow is for and does not stretch to other work (copy changes do not cover new code or new tests); when in doubt, use ${chosen.workflow!.name}:`, ...others.map((e) => `- ${e.id}${e.workflow!.when ? `: ${e.workflow!.when}` : ''}`)].join('\n')
