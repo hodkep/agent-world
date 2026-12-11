@@ -75,4 +75,44 @@ describe('how much of an account\'s allowance this app used', () => {
     expect(r.days).toHaveLength(30)
     expect(r.days[0]).toMatchObject({ date: '2026-11-01', rows: [] })
   })
+
+  it('reads the rate from small rises added together: an account that ticks up a point at a time still shows what a dollar costs', () => {
+    // Days 1 to 10: $10 of Opus moves the account one point each day, so a dollar is a tenth of a point (seen in two windows of five).
+    const learn: LedgerEvent[] = []
+    for (let d = 1; d <= 10; d++) learn.push(lim(at(d, 8), d - 1), cost(at(d, 9), 10), lim(at(d, 10), d))
+    // Day 14: $5 more, then a jump of 15 with none of the app's spend in it: the jump is not ours.
+    const ev = [...learn, lim(at(14, 8), 10), cost(at(14, 9), 5), lim(at(14, 10), 12), lim(at(14, 11), 27)]
+    const d = day(shareReport(ev, 2026, 10, 'weekly', at(11, 12)), 14)!
+    expect(d.used).toBe(17)
+    expect(d.mine).toBeCloseTo(0.5)
+    expect(d.learning).toBe(false)
+  })
+
+  it('does not add stretches across a reset to read a rate', () => {
+    const ev = [lim(at(3, 8), 10), cost(at(3, 9), 10), lim(at(3, 10), 11), lim(at(3, 11), 1), cost(at(3, 12), 10), lim(at(3, 13), 2), cost(at(3, 14), 10), lim(at(3, 15), 3)]
+    expect(day(shareReport(ev, 2026, 10, 'weekly', NOW), 3)!.learning).toBe(true)
+  })
+
+  it('does not hand a stretch\'s whole rise to the app for a trace of a model with no rate yet', () => {
+    // Opus is known (half a point a dollar, seen twice). Day 4 holds a rise of 10, twenty cents of Opus and one cent of Haiku, whose rate has not been seen.
+    const ev = [lim(at(3, 8), 10), cost(at(3, 9), 10), lim(at(3, 10), 15), cost(at(3, 11), 10), lim(at(3, 12), 20), lim(at(4, 8), 20), cost(at(4, 9), 0.2), cost(at(4, 9), 0.01, 'haiku'), lim(at(4, 10), 30)]
+    const d = day(shareReport(ev, 2026, 10, 'weekly', NOW), 4)!
+    expect(d.used).toBe(10)
+    expect(d.mine).toBeCloseTo(0.105)
+    expect(d.learning).toBe(false)
+  })
+
+  it('still says "up to" for a model with no rate when it is a real part of the spend', () => {
+    const ev = [lim(at(3, 8), 10), cost(at(3, 9), 10), lim(at(3, 10), 15), cost(at(3, 11), 10), lim(at(3, 12), 20), lim(at(4, 8), 20), cost(at(4, 9), 40, 'haiku'), lim(at(4, 10), 30)]
+    const d = day(shareReport(ev, 2026, 10, 'weekly', NOW), 4)!
+    expect(d.mine).toBe(10)
+    expect(d.learning).toBe(true)
+  })
+
+  it('does not take a rate seen once from a window of a trace: the account rose for other reasons, so the "rate" is thousands of points a dollar', () => {
+    // Opus is known (half a point a dollar, seen twice). On day 4 the account rises 10 on one cent of Haiku alone; on day 5 there is Haiku spend with a rise.
+    const ev = [lim(at(3, 8), 10), cost(at(3, 9), 10), lim(at(3, 10), 15), cost(at(3, 11), 10), lim(at(3, 12), 20), lim(at(4, 8), 20), cost(at(4, 9), 0.01, 'haiku'), lim(at(4, 10), 30), lim(at(5, 8), 30), cost(at(5, 9), 1, 'haiku'), lim(at(5, 10), 31)]
+    const d = day(shareReport(ev, 2026, 10, 'weekly', NOW), 5)!
+    expect(d.mine).toBeLessThan(1)
+  })
 })
