@@ -36,7 +36,7 @@ test('the Preview shows a page as a phone or tablet, what is picked there says s
     await expect(page.locator('.preview-cap select')).toHaveValue('iPhone 14')
     // The page really is 390 wide to itself, and the browser bar's icons name themselves on hover.
     await expect.poll(() => run('innerWidth')).toBe(390)
-    for (const name of ['Back', 'Forward', 'Reload', 'Select element', 'Open in browser']) await expect(page.locator('.preview-nav').getByRole('button', { name })).toHaveAttribute('title', /.+/)
+    for (const name of ['Back', 'Forward', 'Reload', 'Select element']) await expect(page.locator('.preview-nav').getByRole('button', { name })).toHaveAttribute('title', /.+/)
     await page.screenshot({ path: join(tmpdir(), 'aw-preview-mobile.png') })
     await page.locator('.preview-cap select').selectOption('iPhone SE')
     await expect.poll(() => run('innerWidth')).toBe(375)

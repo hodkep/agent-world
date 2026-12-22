@@ -20,7 +20,7 @@ test('the Preview stays whole when its panel is dragged narrow: every control in
     await hire(page)
     await page.getByRole('tab', { name: /Preview/ }).click()
     const nav = page.locator('.preview-nav')
-    await expect(nav.getByRole('button', { name: 'Open in browser' })).toBeVisible({ timeout: 15_000 })
+    await expect(nav.locator('.pm-btn')).toBeVisible({ timeout: 15_000 })
     const aside = page.locator('aside').first()
     // Everything in the panel's own rectangle, at the narrowest and a wider width, and with a phone shown.
     const inside = async (label: string) => {
