@@ -1,0 +1,11 @@
+────────────────────────────────────────────────────────────────────────────────────────────────────
+  Ask · Page
+
+  What should the page show?
+  ❯ 1. Numbers
+       Show numeric data, such as metrics, counts or charts.
+    2. Words
+       Show text content, such as notes, copy or a written summary.
+    3. Type something else
+
+  ↑/↓ to navigate · enter to select · esc to cancel

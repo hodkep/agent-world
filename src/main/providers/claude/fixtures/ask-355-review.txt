@@ -1,0 +1,10 @@
+────────────────────────────────────────────────────────────────────────────────────────────────────
+  Ask  Color ✔   Pets ✔   Submit 
+
+  Color:  Red
+  Pets:   Dog
+          
+  ❯ 1. Submit answers
+    2. Cancel
+    
+  ↑/↓ to navigate · ←/→ to switch · enter to select · esc to cancel

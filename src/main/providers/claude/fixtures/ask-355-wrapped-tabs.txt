@@ -1,0 +1,15 @@
+────────────────────────────────
+  Ask  Color ✔   Pets 
+   Submit
+
+  Which pets do you have?
+  ❯ 1. [ ] Dog
+           Dog
+    2. [ ] Cat
+           Cat
+    3. [ ] Type something else
+       Next
+    
+  space to toggle · esc to 
+  cancel
+────────────────────────── ada ─

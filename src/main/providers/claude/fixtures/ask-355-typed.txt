@@ -1,0 +1,11 @@
+────────────────────────────────────────────────────────────────────────────────────────────────────
+  Ask · Page
+
+  What should the page show?
+    1. Numbers
+       Show the page as numeric data
+    2. Words
+       Show the page as written text
+  ❯ 3. magenta
+
+  ↑/↓ to navigate · enter to submit · ctrl+g to edit in Vim · esc to cancel
