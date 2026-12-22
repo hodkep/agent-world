@@ -4,6 +4,27 @@ All notable changes to Agent World are listed here. The format follows [Keep a C
 
 ## [Unreleased]
 
+## [0.18.0] - 2026-12-22
+
+![Agent World 0.18.0: downloads in the Preview, smarter workflows](https://raw.githubusercontent.com/hodkep/agent-world/v0.18.0/docs/images/releases/0.18.0/poster.png)
+
+### Added
+
+- Preview: files a page downloads are saved to your Downloads folder, and a Menu button in the toolbar opens them or shows them in their folder.
+- Workflows: an agent chooses whether a task needs a workflow and which one, and can record a task with none.
+
+### Changed
+
+- Usage: the Share tab's "this app" share is worked out from what the app spent, so its numbers are much lower and closer to real.
+
+### Fixed
+
+- Chat: questions from an agent and the folder-trust prompt can be answered in the chat again with Claude Code 2.1.355.
+- Agents: one agent running pkill on the browser tool no longer ends every agent, and Usage no longer counts a session's whole cost again each time an agent wakes.
+- Agents: opening the profile card of an agent with a long conversation no longer freezes the app.
+- Workflows: a project whose Standard workflow was deleted starts tasks on its remaining workflow.
+- Chat: Remote control in the chat menu works in every grid pane, and the subagents panel can be dragged wider when the chat is wide.
+
 ## [0.17.0] - 2026-11-24
 
 ![Agent World 0.17.0: upload in the Preview, and a fuller Office viewer](https://raw.githubusercontent.com/hodkep/agent-world/v0.17.0/docs/images/releases/0.17.0/poster.png)
