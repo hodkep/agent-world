@@ -34,6 +34,19 @@ describe('workspace trust prompt', () => {
 
 })
 
+describe('prompts as Claude Code 2.1.355 draws them', () => {
+  const fixture = (n: string) => readFileSync(join(__dirname, 'fixtures', n), 'utf8')
+
+  it('detects the folder-trust prompt, which lost its numbers and safety text', () => {
+    expect(trustPrompt(fixture('trust-355.txt'))).toEqual({ path: '/Users/me/shop-api', highlighted: 'no' })
+    expect(inputReady(fixture('trust-355.txt'))).toBe(false)
+  })
+
+  it('detects the added-folder prompt, whose hint is now lowercase', () => {
+    expect(addDirPrompt(fixture('adddir-355.txt'))).toEqual({ path: '/Users/me/shared-notes', highlighted: 'no' })
+  })
+})
+
 describe('answering the trust prompt reliably', () => {
   const fakeTerminal = (dropFirst: number) => {
     let dropped = 0
