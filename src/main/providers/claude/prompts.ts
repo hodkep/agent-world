@@ -4,19 +4,23 @@ import { inputBoxAfter } from './box'
 import { firstRunScreen } from './firstRun'
 
 const YES = 'Yes, I trust this folder'
-const CONFIRM = 'Enter to confirm'
+// Lowercase from 2.1.355.
+const CONFIRM = /enter to confirm/gi
+const lastAt = (text: string, re: RegExp) => [...text.matchAll(re)].at(-1)?.index ?? -1
 
 /** Claude Code's first-run "do you trust this folder?" menu, if it is on the given rendered screen. */
 export function trustPrompt(screen: string): TrustPrompt | null {
   const text = stripVTControlCharacters(screen)
   const yesAt = text.lastIndexOf(YES)
-  const confirmAt = text.lastIndexOf(CONFIRM)
+  const confirmAt = lastAt(text, CONFIRM)
   if (yesAt < 0 || confirmAt < yesAt) return null
   // Claude's own menu is the last thing drawn, with only its hint line after it; anything more (above all its input box) means these are words in the conversation.
   if (text.slice(confirmAt).split('\n').filter((l) => l.trim()).length > 1 || inputBoxAfter(text.split('\n'), text.slice(0, yesAt).split('\n').length - 1)) return null
-  const start = text.lastIndexOf('Accessing workspace:', yesAt)
-  const end = text.indexOf('Quick safety check', start)
-  const path = start >= 0 && end > start ? text.slice(start + 'Accessing workspace:'.length, end).split(/\r?\n/).map((l) => l.trim()).join('') : ''
+  // The folder stands between a title and the text under it; 2.1.355 changed both.
+  const [head, under] = text.lastIndexOf('Trust this folder?', yesAt) >= 0 ? ['Trust this folder?', 'Files here can run code'] : ['Accessing workspace:', 'Quick safety check']
+  const start = text.lastIndexOf(head, yesAt)
+  const end = text.indexOf(under, start)
+  const path = start >= 0 && end > start ? text.slice(start + head.length, end).split(/\r?\n/).map((l) => l.trim()).join('') : ''
   const cursor = text.lastIndexOf('❯', confirmAt)
   const line = text.slice(cursor, text.indexOf('\n', cursor) >>> 0)
   return { path, highlighted: line.includes('Yes') ? 'yes' : 'no' }
@@ -29,7 +33,7 @@ export function addDirPrompt(screen: string): TrustPrompt | null {
   const text = stripVTControlCharacters(screen)
   const yesAt = text.lastIndexOf(ADD_YES)
   // Its hint line is either "Enter to confirm · Esc to cancel" or, with "No, exit" highlighted, "Esc to exit · To add it, press ↓ to Yes, then Enter".
-  const confirmAt = Math.max(text.lastIndexOf(CONFIRM), text.lastIndexOf('Esc to exit · To add it'))
+  const confirmAt = Math.max(lastAt(text, CONFIRM), text.lastIndexOf('Esc to exit · To add it'))
   if (yesAt < 0 || confirmAt < yesAt) return null
   if (text.slice(confirmAt).split('\n').filter((l) => l.trim()).length > 1 || inputBoxAfter(text.split('\n'), text.slice(0, yesAt).split('\n').length - 1)) return null
   const start = text.lastIndexOf('Adding a new directory:', yesAt)
