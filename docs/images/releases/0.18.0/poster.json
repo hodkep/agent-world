@@ -1,0 +1,13 @@
+{
+  "version": "0.18.0",
+  "tagline": "Downloads in the Preview, smarter workflows.",
+  "subtitle": "Save what a page downloads, let agents pick the workflow, and answer Claude in chat again.",
+  "cards": [
+    { "kicker": "Preview", "title": "Downloads are saved", "text": "Files a page downloads in the Preview go to your Downloads folder, and a toolbar menu opens them or shows them.", "chips": ["Downloads", "Menu"] },
+    { "kicker": "Workflows", "title": "The agent picks the workflow", "text": "An agent chooses whether a task needs a workflow and which one, and can record a task with none.", "chips": ["Any workflow", "None"] },
+    { "kicker": "Chat", "title": "Questions are back in chat", "text": "Questions and the folder-trust prompt can be answered in the chat again with Claude Code 2.1.355.", "chips": ["Claude Code 2.1.355"] },
+    { "kicker": "Agents", "title": "Steadier agents", "text": "One agent's pkill no longer ends every agent, and a profile card no longer freezes the app.", "chips": ["No freeze"] }
+  ],
+  "also": ["Usage: a truer share for this app", "Subagents panel drags wider"],
+  "footer": "Linux is a beta. Try it and tell us what breaks."
+}
