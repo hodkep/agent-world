@@ -40,6 +40,56 @@ describe('reading Claude\'s question menu', () => {
     expect(parseAsk(fixture('ask-review.txt'))).toMatchObject({ kind: 'review', cursor: 1 })
   })
 
+  // Claude Code 2.1.355 redrew the menu: an `Ask …` tab line, a lowercase hint, no "Chat about this".
+  it.each([
+    ['single', "What is your favourite colour?", ['Red', 'Green', 'Blue', 'Type something else'], 1],
+    ['multi', 'Which pets do you have?', ['Dog', 'Cat', 'Fish', 'Type something else'], 1],
+    ['lone', 'What should the page show?', ['Numbers', 'Words', 'Type something else'], 1],
+    ['typed', 'What should the page show?', ['Numbers', 'Words', 'magenta'], 3],
+    ['short', 'Which parts should the usage export cover, given that several people share one login and each machine keeps its own ledger of costs?', ['Merged across machines'], 2]
+  ])('reads the 2.1.355 %s menu', (name, prompt, labels, cursor) => {
+    const s = parseAsk(fixture(`ask-355-${name}.txt`))!
+    expect(s).toMatchObject({ kind: 'question', prompt, cursor, multi: name === 'multi' })
+    expect(s.rows.map((r) => r.label)).toEqual(labels)
+  })
+
+  // A narrow panel shortens or wraps the hint and the tab line, and a named session draws its name under them.
+  it.each([
+    ['named', 'What is your favourite colour, of all the colours you know?', 1],
+    ['narrow', 'What is your favourite colour, of all the colours you know?', 3],
+    ['narrowest', 'What is your favourite colour, of all the colours you know?', 1],
+    ['wrapped-tabs', 'Which pets do you have?', 1]
+  ])('reads the 2.1.355 %s menu', (name, prompt, cursor) => {
+    expect(parseAsk(fixture(`ask-355-${name}.txt`))).toMatchObject({ kind: 'question', prompt, cursor })
+  })
+
+  it('reads a 2.1.355 menu whose tab line has scrolled off a small terminal', () => {
+    const s = parseAsk(fixture('ask-355-scrolled.txt'))!
+    expect(s).toMatchObject({ kind: 'question', prompt: 'machine keeps its own ledger of costs?', cut: true, cursor: 4 })
+    expect(s.rows).toHaveLength(5)
+  })
+
+  it('keeps the words of a menu that themselves speak of its hint', () => {
+    const screen = fixture('ask-355-single.txt').replace('What is your favourite colour?', 'Should the card say esc to cancel?').replace('       Green\n', '       Press esc to cancel here\n')
+    const s = parseAsk(screen)!
+    expect(s.prompt).toBe('Should the card say esc to cancel?')
+    expect(s.rows).toHaveLength(4)
+  })
+
+  it('does not take a question offering to submit or cancel for the review page', () => {
+    const screen = fixture('ask-355-single.txt').replace('1. Red', '1. Submit answers').replace('2. Green', '2. Cancel')
+    expect(parseAsk(screen)).toMatchObject({ kind: 'question' })
+  })
+
+  it('recognises the 2.1.355 review page', () => {
+    expect(parseAsk(fixture('ask-355-review.txt'))).toMatchObject({ kind: 'review', cursor: 1 })
+  })
+
+  it('does not take 2.1.355 menu words above the input box for a menu', () => {
+    const box = `${'─'.repeat(20)}\n❯ \n${'─'.repeat(20)}\n`
+    expect(parseAsk(fixture('ask-355-single.txt') + box)).toBeNull()
+  })
+
   it('is null when no question menu is on screen', () => {
     expect(parseAsk('❯ hello\n───\n')).toBeNull()
     expect(parseAsk('❯ 1. Yes\n  2. No\nEsc to cancel')).toBeNull()
@@ -138,6 +188,47 @@ describe('answering Claude\'s questions', () => {
   it('gives up without submitting when the menu does not behave', async () => {
     const stuck = { screen: () => FAKE_STUCK, write: () => {}, sleep: async () => {} }
     expect(await driveAnswers(stuck, [colour], [{ picks: [1] }], { timeoutMs: 0 })).toBe(false)
+  })
+})
+
+// The same menu as 2.1.355 draws it, optionally with the tab line and the question's first words scrolled away.
+class FakeMenu355 extends FakeMenu {
+  cut = false
+  override screen() {
+    if (this.done) return '❯ \n'
+    const bar = this.cut ? '' : `${'─'.repeat(40)}\n  Ask  ${this.qs.map((q) => q.header).join('   ')}   Submit\n\n`
+    const hint = '  ↑/↓ to navigate · ←/→ to switch · enter to select · esc to cancel\n'
+    if (this.tab >= this.qs.length) return `${'─'.repeat(40)}\n  Ask  Color ✔   Submit\n\n  Color:  Red\n\n${this.cursor === 1 ? '❯' : ' '} 1. Submit answers\n${this.cursor === 2 ? '❯' : ' '} 2. Cancel\n\n${hint}`
+    const q = this.qs[this.tab]!
+    const rows = q.options.map((o, i) => `${this.cursor === i + 1 ? '❯' : ' '} ${i + 1}. ${q.multiSelect ? (this.picked[this.tab]!.has(i + 1) ? '[✔] ' : '[ ] ') : ''}${o.label}\n       ${o.description}\n`).join('')
+    const n = q.options.length + 1
+    const prompt = this.cut ? q.question.split(' ').slice(1).join(' ') : q.question
+    return `${bar}  │ ${prompt}\n${rows}${this.cursor === n ? '❯' : ' '} ${n}. ${this.other[this.tab] ?? 'Type something else'}\n${this.cut ? ' ↑ 4 more lines\n' : ''}${hint}`
+  }
+}
+
+describe('answering 2.1.355 questions', () => {
+  const answer = async (cut: boolean, answers: QuestionAnswer[], asked = [colour, pets]) => {
+    const sim = new FakeMenu355([colour, pets])
+    sim.cut = cut
+    const ok = await driveAnswers({ screen: () => sim.screen(), write: (k) => sim.write(k), sleep: async () => {} }, asked, answers, { timeoutMs: 0 })
+    return { ok, sim }
+  }
+
+  it.each([false, true])('answers and submits (scrolled: %s)', async (cut) => {
+    const { ok, sim } = await answer(cut, [{ picks: [], other: 'Purple' }, { picks: [1] }])
+    expect(ok).toBe(true)
+    expect(sim.done).toBe(true)
+    expect(sim.other[0]).toBe('Purple')
+    expect([...sim.picked[1]!]).toEqual([2])
+  })
+
+  it('presses nothing on a scrolled menu whose options are not the question\'s', async () => {
+    const other = { ...colour, options: [opt('Circle'), opt('Square'), opt('Line')] }
+    const { ok, sim } = await answer(true, [{ picks: [1] }, { picks: [0] }], [other, pets])
+    expect(ok).toBe(false)
+    expect(sim.done).toBe(false)
+    expect(sim.tab).toBe(0)
   })
 })
 

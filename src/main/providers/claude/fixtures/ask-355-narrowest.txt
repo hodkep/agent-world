@@ -1,0 +1,14 @@
+────────────────────────────────
+  Ask  Color   Pets   Submit
+
+  │ What is your favourite
+  │ colour, of all the colours
+  │ you know?
+  ❯ 1. Red
+       Red
+    2. Green
+       Green
+    3. Type something else
+
+  esc to cancel
+────────────────────────── ada ─

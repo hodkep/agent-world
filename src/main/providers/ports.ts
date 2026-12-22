@@ -54,6 +54,8 @@ export interface AskScreen {
   cursor: number
   rows: AskRow[]
   multi: boolean
+  /** The menu has scrolled its start off the screen: `prompt` is only the end of the question. */
+  cut?: boolean
 }
 
 export interface Btw {

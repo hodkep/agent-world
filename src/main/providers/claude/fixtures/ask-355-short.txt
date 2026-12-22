@@ -1,0 +1,14 @@
+────────────────────────────────────────────────────────────────────────────────────────────────────
+  Ask  Scope   Format   Where   Submit
+
+  │ Which parts should the usage export cover, given that several people share one login and each
+  │ machine keeps its own ledger of costs?
+    ↑ 1 more
+  ❯ 2. Merged across machines
+       Combine every machine's ledger into one total for the shared login, so the export shows a 
+       single account-level figure. This avoids double counting only if the ledgers do not 
+       overlap, and it hides which machine or person drove each cost.
+    ↓ 3 more
+
+
+  ↑/↓ to navigate · ←/→ to switch · enter to select · esc to cancel

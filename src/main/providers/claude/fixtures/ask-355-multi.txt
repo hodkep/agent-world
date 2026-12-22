@@ -1,0 +1,14 @@
+────────────────────────────────────────────────────────────────────────────────────────────────────
+  Ask  Color ✔   Pets ✔   Submit
+
+  Which pets do you have?
+  ❯ 1. [✔] Dog
+           Dog
+    2. [ ] Cat
+           Cat
+    3. [ ] Fish
+           Fish
+    4. [ ] Type something else
+       Next
+
+  ↑/↓ to navigate · ←/→ to switch · space to toggle · esc to cancel

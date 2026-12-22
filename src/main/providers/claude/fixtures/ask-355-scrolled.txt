@@ -1,0 +1,24 @@
+  │ machine keeps its own ledger of costs?
+    1. This machine only
+       Export only the usage and cost entries recorded in the local ledger on the machine where 
+       the export runs. This is the simplest option and matches what is physically available, but 
+       totals will not match the shared login's full spend because other people's machines keep 
+       their own separate ledgers that are not included in this file.
+    2. All machines, merged
+       Combine the ledgers from every machine that uses this shared login into one export. Entries
+       are de-duplicated and sorted by time so the totals match the account as a whole. This 
+       requires collecting each machine's ledger first, but it gives the most complete picture of 
+       spend across the whole team.
+    3. Per-person breakdown
+       Export one section for each person who uses the shared login, so costs can be attributed to
+       individuals. Because several people share one login, this needs a way to tell their 
+       entries apart, such as a label set per machine or user. Totals are still reported, but each
+       row carries the name of the person who generated it.
+  ❯ 4. Account totals only
+       Export only aggregate totals for the shared login, such as daily or monthly spend, without 
+       any per-entry detail or per-machine rows. This is the smallest and least sensitive output, 
+       useful for budgeting, though it cannot explain where any individual cost came from or who 
+       incurred it.
+    5. Type something else
+ ↑ 4 more lines 
+  ↑/↓ to navigate · ←/→ to switch · enter to select · esc to cancel

@@ -1,0 +1,13 @@
+────────────────────────────────────────────────────────────────────────────────────────────────────
+  Ask  Color   Pets   Submit
+
+  What is your favourite colour?
+  ❯ 1. Red
+       Red
+    2. Green
+       Green
+    3. Blue
+       Blue
+    4. Type something else
+
+  ↑/↓ to navigate · ←/→ to switch · enter to select · esc to cancel
